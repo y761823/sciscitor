@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
 from .config import Config
@@ -47,14 +47,14 @@ def chunk_text(chunk: Any) -> str:
 
 async def stream_reply(
     config: Config,
-    prompt: str,
+    messages: list[BaseMessage],
     model: str | None = None,
     *,
     chat_factory: ChatFactory = build_chat_model,
 ) -> AsyncIterator[str]:
     """Yield the answer piece by piece as the endpoint produces it."""
     chat = chat_factory(config, model)
-    async for chunk in chat.astream([HumanMessage(content=prompt)]):
+    async for chunk in chat.astream(messages):
         text = chunk_text(chunk)
         if text:
             yield text
@@ -62,7 +62,7 @@ async def stream_reply(
 
 async def stream_answer(
     config: Config,
-    prompt: str,
+    messages: list[BaseMessage],
     model: str | None,
     on_piece: Callable[[str], None],
     *,
@@ -74,7 +74,7 @@ async def stream_answer(
     on_piece stay with the caller, which is what the window keeps showing.
     """
     answer = ""
-    async for piece in stream_reply(config, prompt, model, chat_factory=chat_factory):
+    async for piece in stream_reply(config, messages, model, chat_factory=chat_factory):
         answer += piece
         on_piece(piece)
     return answer

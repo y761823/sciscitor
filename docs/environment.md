@@ -63,7 +63,7 @@ Copy-Item .env.example .env
 
 ```shell
 uv run ruff check     # 静态检查
-uv run pytest         # 流式与配置的冒烟测试
+uv run pytest         # 对话与流式的冒烟测试
 uv run sciscitor      # 启动窗口
 ```
 

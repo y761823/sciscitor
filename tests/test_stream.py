@@ -6,9 +6,12 @@ import asyncio
 import os
 
 import pytest
+from langchain_core.messages import HumanMessage
 
 from sciscitor import llm
 from sciscitor.config import Config, load_config
+
+HELLO = [HumanMessage(content="hello")]
 
 
 class FakeChunk:
@@ -42,7 +45,7 @@ async def test_stream_answer_collects_pieces():
     seen: list[str] = []
 
     answer = await llm.stream_answer(
-        CONFIG, "hello", None, seen.append, chat_factory=factory(["Hel", "", "lo"])
+        CONFIG, HELLO, None, seen.append, chat_factory=factory(["Hel", "", "lo"])
     )
 
     assert answer == "Hello"
@@ -53,7 +56,7 @@ async def test_content_blocks_are_flattened():
     blocks = [{"type": "text", "text": "Hi"}, " there"]
 
     answer = await llm.stream_answer(
-        CONFIG, "hello", None, lambda piece: None, chat_factory=factory([blocks])
+        CONFIG, HELLO, None, lambda piece: None, chat_factory=factory([blocks])
     )
 
     assert answer == "Hi there"
@@ -61,7 +64,7 @@ async def test_content_blocks_are_flattened():
 
 async def test_null_content_is_skipped():
     answer = await llm.stream_answer(
-        CONFIG, "hello", None, lambda piece: None, chat_factory=factory([None, "ok"])
+        CONFIG, HELLO, None, lambda piece: None, chat_factory=factory([None, "ok"])
     )
 
     assert answer == "ok"
@@ -71,7 +74,7 @@ async def test_single_block_outside_a_list_is_read():
     block = {"type": "text", "text": "Hi"}
 
     answer = await llm.stream_answer(
-        CONFIG, "hello", None, lambda piece: None, chat_factory=factory([block])
+        CONFIG, HELLO, None, lambda piece: None, chat_factory=factory([block])
     )
 
     assert answer == "Hi"
@@ -79,10 +82,10 @@ async def test_single_block_outside_a_list_is_read():
 
 async def test_cancelled_request_keeps_partial_output():
     seen: list[str] = []
-    task = asyncio.ensure_future(
+    task = asyncio.create_task(
         llm.stream_answer(
             CONFIG,
-            "hello",
+            HELLO,
             None,
             seen.append,
             chat_factory=factory(["a", "b", "c"], delay=0.1),

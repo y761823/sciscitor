@@ -32,7 +32,9 @@ uv run sciscitor
 
 `.env` 默认指向本机 Ollama；对接其他服务时修改 `SCISCITOR_BASE_URL`、`SCISCITOR_API_KEY`、`SCISCITOR_MODEL`，环境变量优先于 `.env`。
 
-界面上的 Model 输入框会预填 `SCISCITOR_MODEL`，可以在发送前临时改名。发送期间按钮变为 Stop，点击即中断请求，已经输出的内容保留在窗口里。
+界面顶部的 Model 输入框预填 `SCISCITOR_MODEL`，可随时改名，下一个问题按新值发送。问答按轮次保留在窗口里，每次提问都把整段对话一起发给模型，回答按 Markdown 渲染，可以选中复制。
+
+输入框内 Enter 发送、Shift+Enter 换行，输入法组词时回车只用于选词。发送期间按钮变为 Stop，点击即中断请求，已经输出的内容保留为一条消息。New chat 清空当前对话，之后的提问从空上下文重新开始。
 
 ## 开发
 
