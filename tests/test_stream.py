@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import os
 
 import pytest
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessageChunk, HumanMessage
+from langchain_openai import ChatOpenAI
 
 from sciscitor import llm
 from sciscitor.config import Config, load_config
@@ -16,9 +18,15 @@ HELLO = [HumanMessage(content="hello")]
 
 
 class FakeChunk:
-    def __init__(self, content: object, usage_metadata: object = None) -> None:
+    def __init__(
+        self,
+        content: object,
+        usage_metadata: object = None,
+        additional_kwargs: dict | None = None,
+    ) -> None:
         self.content = content
         self.usage_metadata = usage_metadata
+        self.additional_kwargs = additional_kwargs or {}
 
 
 class FakeChat:
@@ -129,6 +137,75 @@ async def test_reported_usage_is_copied_to_the_caller():
 
     assert answer == "Hello"
     assert (usage.input_tokens, usage.output_tokens) == (12, 2)
+
+
+async def test_reasoning_pieces_are_kept_apart_from_the_answer():
+    seen: list[str] = []
+    thoughts: list[str] = []
+    chunks = [
+        FakeChunk("", additional_kwargs={"reasoning_content": "hmm "}),
+        FakeChunk("", additional_kwargs={"reasoning_content": "ok"}),
+        FakeChunk("Answer"),
+    ]
+
+    answer = await llm.stream_answer(
+        CONFIG,
+        HELLO,
+        None,
+        seen.append,
+        on_reasoning=thoughts.append,
+        chat_factory=chunk_factory(chunks),
+    )
+
+    assert answer == "Answer"
+    assert seen == ["Answer"]
+    assert thoughts == ["hmm ", "ok"]
+
+
+def test_reasoning_and_answer_text_are_read_from_the_same_chunk():
+    chunk = FakeChunk("hi", additional_kwargs={"reasoning_content": "thinking"})
+
+    assert llm.chunk_reasoning(chunk) == "thinking"
+    assert llm.chunk_text(chunk) == "hi"
+
+
+def test_client_keeps_the_reasoning_field_of_the_delta():
+    chat = llm.build_chat_model(CONFIG)
+    # Ollama names the field `reasoning`, DeepSeek names it `reasoning_content`.
+    for delta in ({"reasoning": "hmm"}, {"reasoning_content": "hmm"}):
+        chunk = {"choices": [{"delta": delta, "finish_reason": None}]}
+
+        generation = chat._convert_chunk_to_generation_chunk(chunk, AIMessageChunk, None)
+
+        assert llm.chunk_reasoning(generation.message) == "hmm"
+
+
+def test_client_leaves_a_plain_delta_alone():
+    chat = llm.build_chat_model(CONFIG)
+    chunk = {"choices": [{"delta": {"content": "hi"}, "finish_reason": None}]}
+
+    generation = chat._convert_chunk_to_generation_chunk(chunk, AIMessageChunk, None)
+
+    assert llm.chunk_reasoning(generation.message) == ""
+    assert llm.chunk_text(generation.message) == "hi"
+
+
+def test_the_hook_the_reasoning_relies_on_is_still_there():
+    """ReasoningChat overrides a private hook, so its shape is pinned here.
+
+    A rename upstream would turn the override into dead code and drop the
+    thinking without any error; a changed signature would only fail once a
+    stream is running. The test fails first in both cases.
+    """
+    hook = getattr(ChatOpenAI, "_convert_chunk_to_generation_chunk", None)
+
+    assert hook is not None
+    assert list(inspect.signature(hook).parameters) == [
+        "self",
+        "chunk",
+        "default_chunk_class",
+        "base_generation_info",
+    ]
 
 
 def test_defaults_when_nothing_is_set(monkeypatch: pytest.MonkeyPatch, tmp_path):

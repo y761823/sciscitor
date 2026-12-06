@@ -34,7 +34,8 @@ class Backend(QAbstractListModel):
     """Exposed to QML as `backend`.
 
     The rows are the transcript, with `role` and `text` carrying what one
-    message looks like. Appending always goes through beginInsertRows so the
+    message looks like, and `reasoning` the thinking shown above an answer
+    while it streams. Appending always goes through beginInsertRows so the
     view stays in step with the conversation, and a streaming answer is just a
     row that grows while the chunks arrive.
     """
@@ -46,6 +47,7 @@ class Backend(QAbstractListModel):
     RoleRole = Qt.ItemDataRole.UserRole + 1
     TextRole = Qt.ItemDataRole.UserRole + 2
     StatsRole = Qt.ItemDataRole.UserRole + 3
+    ReasoningRole = Qt.ItemDataRole.UserRole + 4
 
     def __init__(self, config: Config, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -82,6 +84,8 @@ class Backend(QAbstractListModel):
             return message.text
         if role == self.StatsRole:
             return message.stats.summary() if message.stats else ""
+        if role == self.ReasoningRole:
+            return message.reasoning
         return None
 
     def roleNames(self) -> dict[int, bytes]:
@@ -89,6 +93,7 @@ class Backend(QAbstractListModel):
             self.RoleRole: b"role",
             self.TextRole: b"text",
             self.StatsRole: b"stats",
+            self.ReasoningRole: b"reasoning",
         }
 
     # --- properties ----------------------------------------------------
@@ -172,6 +177,7 @@ class Backend(QAbstractListModel):
                 self._conversation.history(),
                 model,
                 self._collect,
+                on_reasoning=self._collect_reasoning,
                 usage=self._usage,
             )
         except asyncio.CancelledError:
@@ -196,6 +202,17 @@ class Backend(QAbstractListModel):
         self._refresh_reply_stats()
         index = self.index(row, 0)
         self.dataChanged.emit(index, index, [self.TextRole])
+        self.statsChanged.emit()
+
+    def _collect_reasoning(self, piece: str) -> None:
+        """Grow the thinking above the answer, which is billed like output."""
+        self._output_cost += token_cost(piece)
+        row = self._reply_row
+        if not self._conversation.append_reasoning(row, piece):
+            return
+        self._refresh_reply_stats()
+        index = self.index(row, 0)
+        self.dataChanged.emit(index, index, [self.ReasoningRole])
         self.statsChanged.emit()
 
     def _start_stats(self) -> None:
@@ -242,9 +259,12 @@ class Backend(QAbstractListModel):
         return row
 
     def _drop_blank_reply(self) -> None:
-        """A reply that never received a chunk is not worth looking at."""
+        """A reply that received nothing worth looking at is dropped."""
         row = self._reply_row
-        if not 0 <= row < len(self._conversation) or self._conversation[row].text:
+        if not 0 <= row < len(self._conversation):
+            return
+        message = self._conversation[row]
+        if message.text or message.reasoning:
             return
         self.beginRemoveRows(QModelIndex(), row, row)
         self._conversation.remove(row)

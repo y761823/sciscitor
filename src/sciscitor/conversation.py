@@ -18,12 +18,15 @@ class Message:
     """One row of the transcript, in the shape the window draws it.
 
     ``stats`` carries the cost line of one answer, so only an assistant row
-    has one; it is filled in while the reply streams.
+    has one; it is filled in while the reply streams. ``reasoning`` is the
+    thinking that streamed before the answer, shown above it and folded away
+    once the answer starts.
     """
 
     role: str
     text: str = ""
     stats: AnswerStats | None = None
+    reasoning: str = ""
 
 
 class Conversation:
@@ -55,6 +58,13 @@ class Conversation:
         self._rows[row].text += piece
         return True
 
+    def append_reasoning(self, row: int, piece: str) -> bool:
+        """Grow the thinking of one row; False when that row is gone."""
+        if not 0 <= row < len(self._rows):
+            return False
+        self._rows[row].reasoning += piece
+        return True
+
     def remove(self, row: int) -> bool:
         """Drop one row; False when that row no longer exists."""
         if not 0 <= row < len(self._rows):
@@ -63,7 +73,11 @@ class Conversation:
         return True
 
     def history(self) -> list[BaseMessage]:
-        """Return the replayed part of the transcript, in endpoint shape."""
+        """Return the replayed part of the transcript, in endpoint shape.
+
+        Thinking is never replayed: it belongs to the reader of the answer,
+        and some endpoints reject it in a request.
+        """
         messages: list[BaseMessage] = []
         for message in self._rows:
             if message.role == USER:

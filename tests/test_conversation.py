@@ -64,7 +64,31 @@ def test_append_to_a_missing_row_is_ignored():
     conversation = Conversation()
 
     assert conversation.append_text(0, "late chunk") is False
+    assert conversation.append_reasoning(0, "late thought") is False
     assert len(conversation) == 0
+
+
+def test_reasoning_is_kept_but_never_replayed():
+    conversation = Conversation()
+    conversation.append(USER, "hello")
+    reply = conversation.append(ASSISTANT)
+    conversation.append_reasoning(reply, "let me ")
+    conversation.append_reasoning(reply, "think")
+    conversation.append_text(reply, "answer")
+
+    assert conversation[reply].reasoning == "let me think"
+    assert conversation[reply].text == "answer"
+    assert [message.content for message in conversation.history()] == ["hello", "answer"]
+
+
+def test_stopped_thinking_still_marks_the_row_as_live():
+    conversation = Conversation()
+    conversation.append(USER, "hello")
+    reply = conversation.append(ASSISTANT)
+    conversation.append_reasoning(reply, "half a thought")
+
+    assert conversation[reply].reasoning == "half a thought"
+    assert conversation.history() == [HumanMessage(content="hello")]
 
 
 def test_remove_drops_one_row_and_shifts_the_rest():

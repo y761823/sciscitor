@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 from langchain_core.messages import BaseMessage
+from langchain_core.outputs import ChatGenerationChunk
 from langchain_openai import ChatOpenAI
 
 from .config import Config
@@ -14,9 +15,50 @@ from .usage import Usage
 ChatFactory = Callable[[Config, "str | None"], Any]
 
 
+class ReasoningChat(ChatOpenAI):
+    """Client that keeps the thinking OpenAI-compatible servers stream.
+
+    ChatOpenAI targets the official API, whose deltas carry only content and
+    tool calls, so the extra fields other servers send -- ``reasoning`` from
+    Ollama and OpenRouter, ``reasoning_content`` from DeepSeek and vLLM -- are
+    dropped. Copying that text under the DeepSeek name hands langchain a shape
+    it already knows; nothing is added to the request, so a model that does
+    not think simply never sends any.
+    """
+
+    def _convert_chunk_to_generation_chunk(
+        self,
+        chunk: dict,
+        default_chunk_class: type,
+        base_generation_info: dict | None,
+    ) -> ChatGenerationChunk | None:
+        generation = super()._convert_chunk_to_generation_chunk(
+            chunk, default_chunk_class, base_generation_info
+        )
+        if generation is None:
+            return None
+        reasoning = _delta_reasoning(chunk)
+        if reasoning:
+            generation.message.additional_kwargs["reasoning_content"] = reasoning
+        return generation
+
+
+def _delta_reasoning(chunk: dict) -> str:
+    """Pick the reasoning text out of one raw chat-completions chunk."""
+    choices = chunk.get("choices") or []
+    if not choices:
+        return ""
+    delta = choices[0].get("delta") or {}
+    for key in ("reasoning_content", "reasoning"):
+        value = delta.get(key)
+        if isinstance(value, str):
+            return value
+    return ""
+
+
 def build_chat_model(config: Config, model: str | None = None) -> ChatOpenAI:
     """Create a client for any OpenAI-compatible endpoint."""
-    return ChatOpenAI(
+    return ReasoningChat(
         model=model or config.model,
         base_url=config.base_url,
         api_key=config.api_key,
@@ -44,6 +86,20 @@ def chunk_usage(chunk: Any) -> Usage | None:
     )
 
 
+def chunk_reasoning(chunk: Any) -> str:
+    """Return the thinking carried by one streamed chunk, if it carries any.
+
+    Providers name the field differently; the client normalizes whichever one
+    it uses into ``reasoning_content``, and a chunk from a model that does not
+    think simply leaves the key out.
+    """
+    additional = getattr(chunk, "additional_kwargs", None)
+    if not isinstance(additional, dict):
+        return ""
+    reasoning = additional.get("reasoning_content")
+    return reasoning if isinstance(reasoning, str) else ""
+
+
 def chunk_text(chunk: Any) -> str:
     """Return the text carried by one streamed chunk.
 
@@ -67,6 +123,13 @@ def chunk_text(chunk: Any) -> str:
     return "".join(parts)
 
 
+class Piece(NamedTuple):
+    """One piece of a reply: the model's thinking, or its answer."""
+
+    text: str
+    reasoning: bool = False
+
+
 async def stream_reply(
     config: Config,
     messages: list[BaseMessage],
@@ -74,8 +137,8 @@ async def stream_reply(
     *,
     usage: Usage | None = None,
     chat_factory: ChatFactory = build_chat_model,
-) -> AsyncIterator[str]:
-    """Yield the answer piece by piece as the endpoint produces it.
+) -> AsyncIterator[Piece]:
+    """Yield the reply piece by piece, flagging the thinking as it passes.
 
     Counts reported by the endpoint are copied into ``usage`` as they arrive,
     so the caller can show the cost before the stream ends.
@@ -85,9 +148,12 @@ async def stream_reply(
         reported = chunk_usage(chunk)
         if reported is not None and usage is not None:
             usage.record(reported.input_tokens, reported.output_tokens)
+        reasoning = chunk_reasoning(chunk)
+        if reasoning:
+            yield Piece(reasoning, reasoning=True)
         text = chunk_text(chunk)
         if text:
-            yield text
+            yield Piece(text)
 
 
 async def stream_answer(
@@ -96,18 +162,25 @@ async def stream_answer(
     model: str | None,
     on_piece: Callable[[str], None],
     *,
+    on_reasoning: Callable[[str], None] | None = None,
     usage: Usage | None = None,
     chat_factory: ChatFactory = build_chat_model,
 ) -> str:
-    """Consume the reply, handing every piece to on_piece, and return all of it.
+    """Consume the reply, handing thinking and answer to their own callbacks.
 
-    Cancelling the surrounding task aborts the request; pieces already handed to
-    on_piece stay with the caller, which is what the window keeps showing.
+    ``on_piece`` receives the answer and ``on_reasoning`` the thinking that
+    preceded it; the answer is returned whole. Cancelling the surrounding task
+    aborts the request, and pieces already handed out stay with the caller,
+    which is what the window keeps showing.
     """
     answer = ""
     async for piece in stream_reply(
         config, messages, model, usage=usage, chat_factory=chat_factory
     ):
-        answer += piece
-        on_piece(piece)
+        if piece.reasoning:
+            if on_reasoning is not None:
+                on_reasoning(piece.text)
+        else:
+            answer += piece.text
+            on_piece(piece.text)
     return answer
