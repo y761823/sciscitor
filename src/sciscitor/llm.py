@@ -9,6 +9,7 @@ from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
 from .config import Config
+from .usage import Usage
 
 ChatFactory = Callable[[Config, "str | None"], Any]
 
@@ -19,6 +20,27 @@ def build_chat_model(config: Config, model: str | None = None) -> ChatOpenAI:
         model=model or config.model,
         base_url=config.base_url,
         api_key=config.api_key,
+        stream_usage=True,
+    )
+
+
+def chunk_usage(chunk: Any) -> Usage | None:
+    """Return the token counts carried by one chunk, if it carries any.
+
+    langchain keeps them in ``usage_metadata`` as a plain mapping, and a
+    provider that reports nothing simply leaves the attribute out.
+    """
+    metadata = getattr(chunk, "usage_metadata", None)
+    if not isinstance(metadata, dict):
+        return None
+
+    input_tokens = metadata.get("input_tokens")
+    output_tokens = metadata.get("output_tokens")
+    if not isinstance(input_tokens, int) and not isinstance(output_tokens, int):
+        return None
+    return Usage(
+        input_tokens=input_tokens if isinstance(input_tokens, int) else 0,
+        output_tokens=output_tokens if isinstance(output_tokens, int) else 0,
     )
 
 
@@ -50,11 +72,19 @@ async def stream_reply(
     messages: list[BaseMessage],
     model: str | None = None,
     *,
+    usage: Usage | None = None,
     chat_factory: ChatFactory = build_chat_model,
 ) -> AsyncIterator[str]:
-    """Yield the answer piece by piece as the endpoint produces it."""
+    """Yield the answer piece by piece as the endpoint produces it.
+
+    Counts reported by the endpoint are copied into ``usage`` as they arrive,
+    so the caller can show the cost before the stream ends.
+    """
     chat = chat_factory(config, model)
     async for chunk in chat.astream(messages):
+        reported = chunk_usage(chunk)
+        if reported is not None and usage is not None:
+            usage.record(reported.input_tokens, reported.output_tokens)
         text = chunk_text(chunk)
         if text:
             yield text
@@ -66,6 +96,7 @@ async def stream_answer(
     model: str | None,
     on_piece: Callable[[str], None],
     *,
+    usage: Usage | None = None,
     chat_factory: ChatFactory = build_chat_model,
 ) -> str:
     """Consume the reply, handing every piece to on_piece, and return all of it.
@@ -74,7 +105,9 @@ async def stream_answer(
     on_piece stay with the caller, which is what the window keeps showing.
     """
     answer = ""
-    async for piece in stream_reply(config, messages, model, chat_factory=chat_factory):
+    async for piece in stream_reply(
+        config, messages, model, usage=usage, chat_factory=chat_factory
+    ):
         answer += piece
         on_piece(piece)
     return answer

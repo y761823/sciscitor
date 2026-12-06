@@ -10,13 +10,15 @@ from langchain_core.messages import HumanMessage
 
 from sciscitor import llm
 from sciscitor.config import Config, load_config
+from sciscitor.usage import Usage
 
 HELLO = [HumanMessage(content="hello")]
 
 
 class FakeChunk:
-    def __init__(self, content: object) -> None:
+    def __init__(self, content: object, usage_metadata: object = None) -> None:
         self.content = content
+        self.usage_metadata = usage_metadata
 
 
 class FakeChat:
@@ -39,6 +41,17 @@ def factory(pieces: list[object], delay: float = 0.0) -> llm.ChatFactory:
         return FakeChat(pieces, delay)
 
     return build
+
+
+def chunk_factory(chunks: list[FakeChunk]) -> llm.ChatFactory:
+    """A chat that yields ready-made chunks, usage metadata included."""
+
+    class FakeChunkChat:
+        async def astream(self, messages: list[object]):
+            for chunk in chunks:
+                yield chunk
+
+    return lambda config, model: FakeChunkChat()
 
 
 async def test_stream_answer_collects_pieces():
@@ -102,8 +115,29 @@ async def test_cancelled_request_keeps_partial_output():
     assert seen == ["a"]
 
 
+async def test_reported_usage_is_copied_to_the_caller():
+    usage = Usage()
+    chunks = [
+        FakeChunk("Hel"),
+        # OpenAI-compatible servers send counts with one final, empty chunk.
+        FakeChunk("lo", {"input_tokens": 12, "output_tokens": 2, "total_tokens": 14}),
+    ]
+
+    answer = await llm.stream_answer(
+        CONFIG, HELLO, None, lambda piece: None, usage=usage, chat_factory=chunk_factory(chunks)
+    )
+
+    assert answer == "Hello"
+    assert (usage.input_tokens, usage.output_tokens) == (12, 2)
+
+
 def test_defaults_when_nothing_is_set(monkeypatch: pytest.MonkeyPatch, tmp_path):
-    for name in ("SCISCITOR_BASE_URL", "SCISCITOR_API_KEY", "SCISCITOR_MODEL"):
+    for name in (
+        "SCISCITOR_BASE_URL",
+        "SCISCITOR_API_KEY",
+        "SCISCITOR_MODEL",
+        "SCISCITOR_CONTEXT_WINDOW",
+    ):
         monkeypatch.delenv(name, raising=False)
 
     config = load_config(env_file=tmp_path / "missing.env")
@@ -111,6 +145,19 @@ def test_defaults_when_nothing_is_set(monkeypatch: pytest.MonkeyPatch, tmp_path)
     assert config.base_url == "http://127.0.0.1:11434/v1"
     assert config.api_key == "ollama"
     assert config.model == "qwen3:14b"
+    assert config.context_window == 32768
+
+
+def test_context_window_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    monkeypatch.setenv("SCISCITOR_CONTEXT_WINDOW", " 8192 ")
+
+    assert load_config(env_file=tmp_path / "missing.env").context_window == 8192
+
+
+def test_unreadable_context_window_falls_back(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    monkeypatch.setenv("SCISCITOR_CONTEXT_WINDOW", "lots")
+
+    assert load_config(env_file=tmp_path / "missing.env").context_window == 32768
 
 
 def test_environment_wins_over_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path):
@@ -126,7 +173,12 @@ def test_environment_wins_over_defaults(monkeypatch: pytest.MonkeyPatch, tmp_pat
 
 
 def test_dotenv_file_is_loaded(monkeypatch: pytest.MonkeyPatch, tmp_path):
-    for name in ("SCISCITOR_BASE_URL", "SCISCITOR_API_KEY", "SCISCITOR_MODEL"):
+    for name in (
+        "SCISCITOR_BASE_URL",
+        "SCISCITOR_API_KEY",
+        "SCISCITOR_MODEL",
+        "SCISCITOR_CONTEXT_WINDOW",
+    ):
         monkeypatch.delenv(name, raising=False)
     env_file = tmp_path / ".env"
     env_file.write_text("SCISCITOR_MODEL=from-file\n", encoding="utf-8")

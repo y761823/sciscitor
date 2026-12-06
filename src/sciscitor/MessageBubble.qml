@@ -10,6 +10,9 @@ Item {
     required property string role
     required property string text
 
+    // Cost line of this answer: time, speed and tokens.
+    required property string stats
+
     // True while this row is the one receiving chunks.
     property bool streaming: false
 
@@ -44,6 +47,15 @@ Item {
             readOnly: true
             selectByMouse: true
             color: bubble.isError ? "#b3261e" : "black"
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: bubble.stats.length > 0
+            text: bubble.stats
+            color: palette.mid
+            font.pixelSize: 12
+            wrapMode: Text.Wrap
         }
     }
 }

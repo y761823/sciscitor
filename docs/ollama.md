@@ -32,6 +32,16 @@ http://127.0.0.1:11434
 SCISCITOR_BASE_URL=http://127.0.0.1:11434/v1
 ```
 
+## 上下文长度
+
+Ollama 默认把每个请求的上下文截到 4096 token，可在启动服务时改大：
+
+```powershell
+$env:OLLAMA_CONTEXT_LENGTH = 32768
+```
+
+底部累计行的上下文百分比按 `SCISCITOR_CONTEXT_WINDOW` 计算，这个值应与 Ollama 实际使用的上下文长度一致，否则百分比会偏大或偏小。
+
 ## 验证
 
 ```shell

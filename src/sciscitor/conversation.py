@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
+from .usage import AnswerStats
+
 USER = "user"
 ASSISTANT = "assistant"
 ERROR = "error"
@@ -13,10 +15,15 @@ ERROR = "error"
 
 @dataclass
 class Message:
-    """One row of the transcript, in the shape the window draws it."""
+    """One row of the transcript, in the shape the window draws it.
+
+    ``stats`` carries the cost line of one answer, so only an assistant row
+    has one; it is filled in while the reply streams.
+    """
 
     role: str
     text: str = ""
+    stats: AnswerStats | None = None
 
 
 class Conversation:

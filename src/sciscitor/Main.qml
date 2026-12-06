@@ -129,6 +129,17 @@ ApplicationWindow {
                 onClicked: window.send()
             }
         }
+
+        // Totals across the whole chat: time, tokens and context share.
+        Label {
+            Layout.fillWidth: true
+            visible: backend.totals.length > 0
+            text: backend.totals
+            color: palette.mid
+            font.pixelSize: 12
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
+        }
     }
 
     Dialog {

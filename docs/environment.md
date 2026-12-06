@@ -56,6 +56,7 @@ Copy-Item .env.example .env
 | `SCISCITOR_BASE_URL` | `http://127.0.0.1:11434/v1` | OpenAI 兼容端点，必须带 `/v1` 前缀 |
 | `SCISCITOR_API_KEY` | `ollama` | 本地服务忽略该值，但客户端要求非空 |
 | `SCISCITOR_MODEL` | `qwen3:14b` | 发送请求时使用的模型名 |
+| `SCISCITOR_CONTEXT_WINDOW` | `32768` | 模型的上下文窗口大小，只用于底部累计行的上下文百分比；设为 `0` 隐藏百分比 |
 
 环境变量优先于 `.env`，临时切换服务时不必修改文件。
 
