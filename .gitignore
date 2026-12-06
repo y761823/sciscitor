@@ -6,9 +6,6 @@ __pycache__/
 .venv/
 venv/
 
-# Local configuration
-.env
-
 # Tool caches
 .pytest_cache/
 .ruff_cache/

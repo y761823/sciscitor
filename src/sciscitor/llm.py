@@ -9,10 +9,10 @@ from langchain_core.messages import BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
 from langchain_openai import ChatOpenAI
 
-from .config import Config
+from .kits import Kit
 from .usage import Usage
 
-ChatFactory = Callable[[Config, "str | None"], Any]
+ChatFactory = Callable[[Kit], Any]
 
 
 class ReasoningChat(ChatOpenAI):
@@ -56,12 +56,12 @@ def _delta_reasoning(chunk: dict) -> str:
     return ""
 
 
-def build_chat_model(config: Config, model: str | None = None) -> ChatOpenAI:
-    """Create a client for any OpenAI-compatible endpoint."""
+def build_chat_model(kit: Kit) -> ChatOpenAI:
+    """Create a client for the endpoint one kit points at."""
     return ReasoningChat(
-        model=model or config.model,
-        base_url=config.base_url,
-        api_key=config.api_key,
+        model=kit.model,
+        base_url=kit.base_url,
+        api_key=kit.api_key,
         stream_usage=True,
     )
 
@@ -131,9 +131,8 @@ class Piece(NamedTuple):
 
 
 async def stream_reply(
-    config: Config,
+    kit: Kit,
     messages: list[BaseMessage],
-    model: str | None = None,
     *,
     usage: Usage | None = None,
     chat_factory: ChatFactory = build_chat_model,
@@ -143,7 +142,7 @@ async def stream_reply(
     Counts reported by the endpoint are copied into ``usage`` as they arrive,
     so the caller can show the cost before the stream ends.
     """
-    chat = chat_factory(config, model)
+    chat = chat_factory(kit)
     async for chunk in chat.astream(messages):
         reported = chunk_usage(chunk)
         if reported is not None and usage is not None:
@@ -157,9 +156,8 @@ async def stream_reply(
 
 
 async def stream_answer(
-    config: Config,
+    kit: Kit,
     messages: list[BaseMessage],
-    model: str | None,
     on_piece: Callable[[str], None],
     *,
     on_reasoning: Callable[[str], None] | None = None,
@@ -174,9 +172,7 @@ async def stream_answer(
     which is what the window keeps showing.
     """
     answer = ""
-    async for piece in stream_reply(
-        config, messages, model, usage=usage, chat_factory=chat_factory
-    ):
+    async for piece in stream_reply(kit, messages, usage=usage, chat_factory=chat_factory):
         if piece.reasoning:
             if on_reasoning is not None:
                 on_reasoning(piece.text)

@@ -43,22 +43,27 @@ uv sync
 
 ### 3. 配置端点
 
-```shell
-Copy-Item .env.example .env
+首次启动时已经有一个名为 `Local Ollama` 的 kit，指向本机 Ollama。需要其他服务时从菜单 `Settings` → `Settings…` 打开配置界面（`Kits` 是其中一页）修改或新建，详见下面的「Kit 配置」。
+
+## Kit 配置
+
+一个 kit 是一组具名的端点设置，恰有一个处于激活状态。配置只存在一个文件里：
+
+```text
+%LOCALAPPDATA%\Sciscitor\kits.json
 ```
 
-`.env` 已被 `.gitignore` 排除，不会入库。
+路径取自 Qt 的 `AppConfigLocation`，即 `C:\Users\<用户名>\AppData\Local\Sciscitor`。
 
-## 配置项
-
-| 变量 | 默认值 | 说明 |
+| 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `SCISCITOR_BASE_URL` | `http://127.0.0.1:11434/v1` | OpenAI 兼容端点，必须带 `/v1` 前缀 |
-| `SCISCITOR_API_KEY` | `ollama` | 本地服务忽略该值，但客户端要求非空 |
-| `SCISCITOR_MODEL` | `qwen3:14b` | 发送请求时使用的模型名 |
-| `SCISCITOR_CONTEXT_WINDOW` | `32768` | 模型的上下文窗口大小，只用于底部累计行的上下文百分比；设为 `0` 隐藏百分比 |
+| Name | `Local Ollama` | kit 的名称，同一个文件内唯一 |
+| Base URL | `http://127.0.0.1:11434/v1` | OpenAI 兼容端点，必须带 `/v1` 前缀 |
+| API Key | `ollama` | 本地服务忽略该值，但客户端要求非空；留空时自动填占位符 |
+| Model | `qwen3:14b` | 发送请求时使用的模型名 |
+| Context window | `32768` | 模型的上下文窗口大小，只用于底部累计行的上下文百分比；填 `0` 隐藏百分比 |
 
-环境变量优先于 `.env`，临时切换服务时不必修改文件。
+运行期配置来自该文件。切换 kit 或保存编辑都会立即写回；文件缺失或损坏时回落成单个默认 kit，窗口照常启动。
 
 ## 验证安装
 
@@ -80,8 +85,16 @@ uv add pyside6
 
 **发送后报连接失败**
 
-端点不可达。确认 Ollama 正在运行，或 `SCISCITOR_BASE_URL` 指向的服务可用；地址缺少 `/v1` 也会失败，因为客户端走 OpenAI 兼容协议。
+端点不可达。确认 Ollama 正在运行，或当前 kit 的 Base URL 指向的服务可用；地址缺少 `/v1` 也会失败，因为客户端走 OpenAI 兼容协议。
 
-**改了 `.env` 但没生效**
+**改了 kit 但没生效**
 
-同名环境变量会覆盖 `.env`。用 `$env:SCISCITOR_BASE_URL` 检查当前 shell 中的值。
+kit 只在配置界面点 `OK` 时落盘，点 `Cancel` 丢弃全部改动；另外列表里选中的那一行才是之后请求使用的 kit。菜单 `Kit` 里的勾表示下一请求所用的 kit。
+
+**kits.json 里是明文 API key**
+
+该文件按当前用户权限存放，不随仓库分发。共用机器时不要在里面填长期密钥。
+
+**报 `Could not save the kits file`**
+
+配置目录不可写。检查 `%LOCALAPPDATA%\Sciscitor` 的权限，或把它从同步盘/只读挂载中移出。

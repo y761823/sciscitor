@@ -13,6 +13,7 @@ from PySide6.QtCore import (
     QAbstractListModel,
     QModelIndex,
     QObject,
+    QStandardPaths,
     Qt,
     QTimer,
     QUrl,
@@ -23,8 +24,8 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
 from . import llm
-from .config import Config, load_config
 from .conversation import ASSISTANT, ERROR, USER, Conversation
+from .kits import Kit, KitStore, kits_from_entries
 from .usage import FRAMING_TOKENS, AnswerStats, SessionStats, Usage, token_cost
 
 QML_FILE = Path(__file__).with_name("Main.qml")
@@ -43,15 +44,17 @@ class Backend(QAbstractListModel):
     busyChanged = Signal()
     streamingRowChanged = Signal()
     statsChanged = Signal()
+    kitChanged = Signal()
 
     RoleRole = Qt.ItemDataRole.UserRole + 1
     TextRole = Qt.ItemDataRole.UserRole + 2
     StatsRole = Qt.ItemDataRole.UserRole + 3
     ReasoningRole = Qt.ItemDataRole.UserRole + 4
 
-    def __init__(self, config: Config, parent: QObject | None = None) -> None:
+    def __init__(self, store: KitStore, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._config = config
+        self._store = store
+        self._kit = store.active
         self._conversation = Conversation()
         self._task: asyncio.Task[str] | None = None
         self._reply_row = -1
@@ -129,18 +132,66 @@ class Backend(QAbstractListModel):
             elapsed=elapsed,
             output_tokens=output,
             context_tokens=context,
-            context_window=self._config.context_window,
+            context_window=self._kit.context_window,
         ).summary()
 
-    @Property(str, constant=True)
-    def defaultModel(self) -> str:
-        return self._config.model
+    @Property("QStringList", notify=kitChanged)
+    def kitNames(self) -> list[str]:
+        """Names offered by the Kit menu."""
+        return [kit.name for kit in self._store.kits]
+
+    @Property(str, notify=kitChanged)
+    def activeKit(self) -> str:
+        """Name of the kit every request uses."""
+        return self._kit.name
+
+    @Property(int, notify=kitChanged)
+    def activeKitIndex(self) -> int:
+        for index, kit in enumerate(self._store.kits):
+            if kit.name == self._kit.name:
+                return index
+        return 0
+
+    @Property(str, notify=kitChanged)
+    def activeModel(self) -> str:
+        """Model of the active kit, shown beside the switch."""
+        return self._kit.model
+
+    @Property("QVariantList", notify=kitChanged)
+    def kits(self) -> list[dict[str, object]]:
+        """Every kit as the settings dialog reads it."""
+        return [
+            {
+                "name": kit.name,
+                "baseUrl": kit.base_url,
+                "apiKey": kit.api_key,
+                "model": kit.model,
+                "contextWindow": kit.context_window,
+            }
+            for kit in self._store.kits
+        ]
+
+    @Property("QVariantMap", constant=True)
+    def kitTemplate(self) -> dict[str, object]:
+        """Fields a kit starts from when the reader adds one."""
+        blank = Kit("")
+        return {
+            "name": "New kit",
+            "baseUrl": blank.base_url,
+            "apiKey": blank.api_key,
+            "model": blank.model,
+            "contextWindow": blank.context_window,
+        }
 
     # --- slots ---------------------------------------------------------
 
-    @Slot(str, str)
-    def request(self, prompt: str, model: str) -> None:
-        """Append the question, reserve its answer row, then start streaming."""
+    @Slot(str)
+    def request(self, prompt: str) -> None:
+        """Append the question, reserve its answer row, then start streaming.
+
+        The active kit is taken here, so switching kits while an answer streams
+        changes the endpoint of the next request and leaves this one alone.
+        """
         text = prompt.strip()
         if self._busy or not text:
             return
@@ -150,7 +201,30 @@ class Backend(QAbstractListModel):
         self.streamingRowChanged.emit()
         self._start_stats()
         self._set_busy(True)
-        self._task = asyncio.create_task(self._run(model.strip() or None))
+        self._task = asyncio.create_task(self._run(self._kit))
+
+    @Slot(str, result=str)
+    def selectKit(self, name: str) -> str:
+        """Switch the kit the next request uses; an empty string means done."""
+        try:
+            self._kit = self._store.select(name)
+        except OSError as exc:
+            return f"Could not save the kits file: {exc}"
+        self._adopt_kit()
+        return ""
+
+    @Slot("QVariantList", str, result=str)
+    def saveKits(self, entries: list, active: str) -> str:
+        """Store the list edited in the dialog; an empty string means saved."""
+        try:
+            kits, chosen = kits_from_entries(entries, active)
+            self._kit = self._store.replace_all(kits, chosen)
+        except ValueError as exc:
+            return str(exc)
+        except OSError as exc:
+            return f"Could not save the kits file: {exc}"
+        self._adopt_kit()
+        return ""
 
     @Slot()
     def stop(self) -> None:
@@ -170,12 +244,11 @@ class Backend(QAbstractListModel):
 
     # --- internals -----------------------------------------------------
 
-    async def _run(self, model: str | None) -> None:
+    async def _run(self, kit: Kit) -> None:
         try:
             await llm.stream_answer(
-                self._config,
+                kit,
                 self._conversation.history(),
-                model,
                 self._collect,
                 on_reasoning=self._collect_reasoning,
                 usage=self._usage,
@@ -270,6 +343,11 @@ class Backend(QAbstractListModel):
         self._conversation.remove(row)
         self.endRemoveRows()
 
+    def _adopt_kit(self) -> None:
+        """Announce a new active kit: the switch, the model and the totals move."""
+        self.kitChanged.emit()
+        self.statsChanged.emit()
+
     def _set_busy(self, busy: bool) -> None:
         if self._busy == busy:
             return
@@ -281,12 +359,17 @@ class Backend(QAbstractListModel):
         self.busyChanged.emit()
 
 
+def kits_path() -> Path:
+    """Where the kits live: the per-user config directory of the app."""
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
+    return Path(base, "kits.json")
+
+
 def main() -> int:
-    config = load_config()
     app = QGuiApplication(sys.argv)
     app.setApplicationName("Sciscitor")
 
-    backend = Backend(config)
+    backend = Backend(KitStore(kits_path()))
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
     engine.load(QUrl.fromLocalFile(str(QML_FILE)))

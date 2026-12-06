@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
+import "settings"
+
 
 ApplicationWindow {
     id: window
@@ -22,9 +24,84 @@ ApplicationWindow {
         if (text.length === 0)
             return
 
-        backend.request(text, modelField.text)
+        backend.request(text)
         promptField.clear()
         promptField.forceActiveFocus()
+    }
+
+    // Whatever the last kit operation said stays under the header until the
+    // next successful one.
+    Connections {
+        target: backend
+
+        function onKitChanged() {
+            kitNotice.text = ""
+        }
+    }
+
+    menuBar: MenuBar {
+        Menu {
+            title: "Settings"
+
+            MenuItem {
+                text: "Settings\u2026"
+                onTriggered: settingsDialog.open()
+            }
+        }
+
+        // The items are built when the menu opens, so the check mark always
+        // matches the kit the next request will use.
+        Menu {
+            id: kitMenu
+            objectName: "kitMenu"
+            title: "Kit"
+            onAboutToShow: rebuild()
+
+            function rebuild() {
+                let item = kitMenu.takeItem(0)
+                while (item) {
+                    item.destroy()
+                    item = kitMenu.takeItem(0)
+                }
+
+                const names = backend.kitNames
+                for (let i = 0; i < names.length; ++i) {
+                    // Built without a parent: addItem is what places it in the
+                    // menu, and a pre-parented item is reported as unplaced.
+                    kitMenu.addItem(kitItemComponent.createObject(null, {
+                        text: names[i],
+                        checked: names[i] === backend.activeKit
+                    }))
+                }
+
+                kitMenu.addItem(separatorComponent.createObject(null))
+                kitMenu.addItem(editComponent.createObject(null))
+            }
+        }
+    }
+
+    Component {
+        id: kitItemComponent
+
+        MenuItem {
+            checkable: true
+            onTriggered: kitNotice.text = backend.selectKit(text)
+        }
+    }
+
+    Component {
+        id: separatorComponent
+
+        MenuSeparator {}
+    }
+
+    Component {
+        id: editComponent
+
+        MenuItem {
+            text: "Edit kits\u2026"
+            onTriggered: settingsDialog.open()
+        }
     }
 
     ColumnLayout {
@@ -37,14 +114,14 @@ ApplicationWindow {
             spacing: 8
 
             Label {
-                text: "Model"
+                text: "Kit"
             }
 
-            TextField {
-                id: modelField
+            Label {
                 Layout.fillWidth: true
-                text: backend.defaultModel
-                placeholderText: "Model name"
+                text: backend.activeKit + "  \u00b7  " + backend.activeModel
+                color: palette.mid
+                elide: Text.ElideRight
             }
 
             Button {
@@ -52,6 +129,16 @@ ApplicationWindow {
                 enabled: transcript.count > 0
                 onClicked: clearDialog.open()
             }
+        }
+
+        Label {
+            id: kitNotice
+            Layout.fillWidth: true
+            visible: text.length > 0
+            color: "#b3261e"
+            font.pixelSize: 12
+            wrapMode: Text.Wrap
+            text: ""
         }
 
         Item {
@@ -140,6 +227,11 @@ ApplicationWindow {
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideRight
         }
+    }
+
+    SettingsDialog {
+        id: settingsDialog
+        objectName: "settingsDialog"
     }
 
     Dialog {

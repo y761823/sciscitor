@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import os
 
 import pytest
 from langchain_core.messages import AIMessageChunk, HumanMessage
 from langchain_openai import ChatOpenAI
 
 from sciscitor import llm
-from sciscitor.config import Config, load_config
+from sciscitor.kits import Kit
 from sciscitor.usage import Usage
 
 HELLO = [HumanMessage(content="hello")]
@@ -41,11 +40,11 @@ class FakeChat:
             yield FakeChunk(piece)
 
 
-CONFIG = Config(base_url="http://127.0.0.1:1/v1", api_key="test", model="fake")
+KIT = Kit(name="test", base_url="http://127.0.0.1:1/v1", api_key="test", model="fake")
 
 
 def factory(pieces: list[object], delay: float = 0.0) -> llm.ChatFactory:
-    def build(config: Config, model: str | None) -> FakeChat:
+    def build(kit: Kit) -> FakeChat:
         return FakeChat(pieces, delay)
 
     return build
@@ -59,14 +58,14 @@ def chunk_factory(chunks: list[FakeChunk]) -> llm.ChatFactory:
             for chunk in chunks:
                 yield chunk
 
-    return lambda config, model: FakeChunkChat()
+    return lambda kit: FakeChunkChat()
 
 
 async def test_stream_answer_collects_pieces():
     seen: list[str] = []
 
     answer = await llm.stream_answer(
-        CONFIG, HELLO, None, seen.append, chat_factory=factory(["Hel", "", "lo"])
+        KIT, HELLO, seen.append, chat_factory=factory(["Hel", "", "lo"])
     )
 
     assert answer == "Hello"
@@ -76,16 +75,14 @@ async def test_stream_answer_collects_pieces():
 async def test_content_blocks_are_flattened():
     blocks = [{"type": "text", "text": "Hi"}, " there"]
 
-    answer = await llm.stream_answer(
-        CONFIG, HELLO, None, lambda piece: None, chat_factory=factory([blocks])
-    )
+    answer = await llm.stream_answer(KIT, HELLO, lambda piece: None, chat_factory=factory([blocks]))
 
     assert answer == "Hi there"
 
 
 async def test_null_content_is_skipped():
     answer = await llm.stream_answer(
-        CONFIG, HELLO, None, lambda piece: None, chat_factory=factory([None, "ok"])
+        KIT, HELLO, lambda piece: None, chat_factory=factory([None, "ok"])
     )
 
     assert answer == "ok"
@@ -94,9 +91,7 @@ async def test_null_content_is_skipped():
 async def test_single_block_outside_a_list_is_read():
     block = {"type": "text", "text": "Hi"}
 
-    answer = await llm.stream_answer(
-        CONFIG, HELLO, None, lambda piece: None, chat_factory=factory([block])
-    )
+    answer = await llm.stream_answer(KIT, HELLO, lambda piece: None, chat_factory=factory([block]))
 
     assert answer == "Hi"
 
@@ -105,9 +100,8 @@ async def test_cancelled_request_keeps_partial_output():
     seen: list[str] = []
     task = asyncio.create_task(
         llm.stream_answer(
-            CONFIG,
+            KIT,
             HELLO,
-            None,
             seen.append,
             chat_factory=factory(["a", "b", "c"], delay=0.1),
         )
@@ -132,7 +126,7 @@ async def test_reported_usage_is_copied_to_the_caller():
     ]
 
     answer = await llm.stream_answer(
-        CONFIG, HELLO, None, lambda piece: None, usage=usage, chat_factory=chunk_factory(chunks)
+        KIT, HELLO, lambda piece: None, usage=usage, chat_factory=chunk_factory(chunks)
     )
 
     assert answer == "Hello"
@@ -149,9 +143,8 @@ async def test_reasoning_pieces_are_kept_apart_from_the_answer():
     ]
 
     answer = await llm.stream_answer(
-        CONFIG,
+        KIT,
         HELLO,
-        None,
         seen.append,
         on_reasoning=thoughts.append,
         chat_factory=chunk_factory(chunks),
@@ -170,7 +163,7 @@ def test_reasoning_and_answer_text_are_read_from_the_same_chunk():
 
 
 def test_client_keeps_the_reasoning_field_of_the_delta():
-    chat = llm.build_chat_model(CONFIG)
+    chat = llm.build_chat_model(KIT)
     # Ollama names the field `reasoning`, DeepSeek names it `reasoning_content`.
     for delta in ({"reasoning": "hmm"}, {"reasoning_content": "hmm"}):
         chunk = {"choices": [{"delta": delta, "finish_reason": None}]}
@@ -181,7 +174,7 @@ def test_client_keeps_the_reasoning_field_of_the_delta():
 
 
 def test_client_leaves_a_plain_delta_alone():
-    chat = llm.build_chat_model(CONFIG)
+    chat = llm.build_chat_model(KIT)
     chunk = {"choices": [{"delta": {"content": "hi"}, "finish_reason": None}]}
 
     generation = chat._convert_chunk_to_generation_chunk(chunk, AIMessageChunk, None)
@@ -206,65 +199,3 @@ def test_the_hook_the_reasoning_relies_on_is_still_there():
         "default_chunk_class",
         "base_generation_info",
     ]
-
-
-def test_defaults_when_nothing_is_set(monkeypatch: pytest.MonkeyPatch, tmp_path):
-    for name in (
-        "SCISCITOR_BASE_URL",
-        "SCISCITOR_API_KEY",
-        "SCISCITOR_MODEL",
-        "SCISCITOR_CONTEXT_WINDOW",
-    ):
-        monkeypatch.delenv(name, raising=False)
-
-    config = load_config(env_file=tmp_path / "missing.env")
-
-    assert config.base_url == "http://127.0.0.1:11434/v1"
-    assert config.api_key == "ollama"
-    assert config.model == "qwen3:14b"
-    assert config.context_window == 32768
-
-
-def test_context_window_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch, tmp_path):
-    monkeypatch.setenv("SCISCITOR_CONTEXT_WINDOW", " 8192 ")
-
-    assert load_config(env_file=tmp_path / "missing.env").context_window == 8192
-
-
-def test_unreadable_context_window_falls_back(monkeypatch: pytest.MonkeyPatch, tmp_path):
-    monkeypatch.setenv("SCISCITOR_CONTEXT_WINDOW", "lots")
-
-    assert load_config(env_file=tmp_path / "missing.env").context_window == 32768
-
-
-def test_environment_wins_over_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path):
-    monkeypatch.setenv("SCISCITOR_BASE_URL", "https://api.example.com/v1")
-    monkeypatch.setenv("SCISCITOR_API_KEY", "secret")
-    monkeypatch.setenv("SCISCITOR_MODEL", "gpt-4o-mini")
-
-    config = load_config(env_file=tmp_path / "missing.env")
-
-    assert config.base_url == "https://api.example.com/v1"
-    assert config.api_key == "secret"
-    assert config.model == "gpt-4o-mini"
-
-
-def test_dotenv_file_is_loaded(monkeypatch: pytest.MonkeyPatch, tmp_path):
-    for name in (
-        "SCISCITOR_BASE_URL",
-        "SCISCITOR_API_KEY",
-        "SCISCITOR_MODEL",
-        "SCISCITOR_CONTEXT_WINDOW",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    env_file = tmp_path / ".env"
-    env_file.write_text("SCISCITOR_MODEL=from-file\n", encoding="utf-8")
-
-    assert load_config(env_file=env_file).model == "from-file"
-
-
-def test_blank_values_fall_back_to_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path):
-    monkeypatch.setenv("SCISCITOR_MODEL", "   ")
-
-    assert load_config(env_file=tmp_path / "missing.env").model == "qwen3:14b"
-    assert os.environ["SCISCITOR_MODEL"] == "   "

@@ -26,10 +26,10 @@ http://127.0.0.1:11434
 
 默认只监听回环地址，不接受外部连接。
 
-应用走 OpenAI 兼容协议，因此配置里必须用带 `/v1` 的地址，这一项已经是 `.env.example` 的默认值：
+应用走 OpenAI 兼容协议，因此 kit 里的 Base URL 必须用带 `/v1` 的地址，默认 kit 已经是这个值：
 
 ```text
-SCISCITOR_BASE_URL=http://127.0.0.1:11434/v1
+http://127.0.0.1:11434/v1
 ```
 
 ## 上下文长度
@@ -40,7 +40,7 @@ Ollama 默认把每个请求的上下文截到 4096 token，可在启动服务�
 $env:OLLAMA_CONTEXT_LENGTH = 32768
 ```
 
-底部累计行的上下文百分比按 `SCISCITOR_CONTEXT_WINDOW` 计算，这个值应与 Ollama 实际使用的上下文长度一致，否则百分比会偏大或偏小。
+底部累计行的上下文百分比按当前 kit 的 Context window 计算，这个值应与 Ollama 实际使用的上下文长度一致，否则百分比会偏大或偏小。
 
 ## 验证
 

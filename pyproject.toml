@@ -9,7 +9,6 @@ dependencies = [
     "langchain-core>=0.3",
     "langchain-openai>=0.3",
     "pyside6-essentials>=6.9",
-    "python-dotenv>=1.0",
     "qasync>=0.27",
 ]
 
