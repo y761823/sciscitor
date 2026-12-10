@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Callable
 from typing import Any, NamedTuple
 
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.outputs import ChatGenerationChunk
 from langchain_openai import ChatOpenAI
 
@@ -98,6 +98,43 @@ def chunk_reasoning(chunk: Any) -> str:
         return ""
     reasoning = additional.get("reasoning_content")
     return reasoning if isinstance(reasoning, str) else ""
+
+
+async def structured_reply(
+    kit: Kit,
+    instructions: str,
+    text: str,
+    schema: type,
+    *,
+    usage: Usage | None = None,
+    chat_factory: ChatFactory = build_chat_model,
+) -> Any:
+    """Ask for one object shaped by ``schema`` and hand it back parsed.
+
+    The shape travels as the arguments of one tool call, so the endpoint has
+    to offer them; a server that offers none answers with an error, which the
+    caller shows as it is rather than working around. Counts reported by the
+    endpoint are copied into ``usage``, since a single reply carries no
+    streamed chunks to read them from.
+    """
+    chat = chat_factory(kit)
+    structured = chat.with_structured_output(schema, include_raw=True)
+    result = await structured.ainvoke(
+        [SystemMessage(content=instructions), HumanMessage(content=text)]
+    )
+
+    raw = result.get("raw")
+    reported = chunk_usage(raw) if raw is not None else None
+    if reported is not None and usage is not None:
+        usage.record(reported.input_tokens, reported.output_tokens)
+
+    error = result.get("parsing_error")
+    if error is not None:
+        raise ValueError(f"The model did not return usable arguments: {error}")
+    parsed = result.get("parsed")
+    if parsed is None:
+        raise ValueError("The model returned nothing that could be read.")
+    return parsed
 
 
 def chunk_text(chunk: Any) -> str:

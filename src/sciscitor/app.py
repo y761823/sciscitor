@@ -23,9 +23,10 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
-from . import llm
+from . import knowledge, llm
 from .conversation import ASSISTANT, ERROR, USER, Conversation
 from .kits import Kit, KitStore, kits_from_entries
+from .library import Draft, Library
 from .usage import FRAMING_TOKENS, AnswerStats, SessionStats, Usage, token_cost
 
 QML_FILE = Path(__file__).with_name("Main.qml")
@@ -39,21 +40,29 @@ class Backend(QAbstractListModel):
     while it streams. Appending always goes through beginInsertRows so the
     view stays in step with the conversation, and a streaming answer is just a
     row that grows while the chunks arrive.
+
+    The extract page is served from the same object: `drafts` holds the points
+    the last extraction produced and are still unsaved, and every message the
+    page shows comes back through `extractNotice` so a failed request can
+    report itself without QML polling.
     """
 
     busyChanged = Signal()
     streamingRowChanged = Signal()
     statsChanged = Signal()
     kitChanged = Signal()
+    extractChanged = Signal()
+    draftsChanged = Signal()
 
     RoleRole = Qt.ItemDataRole.UserRole + 1
     TextRole = Qt.ItemDataRole.UserRole + 2
     StatsRole = Qt.ItemDataRole.UserRole + 3
     ReasoningRole = Qt.ItemDataRole.UserRole + 4
 
-    def __init__(self, store: KitStore, parent: QObject | None = None) -> None:
+    def __init__(self, store: KitStore, library: Library, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._store = store
+        self._library = library
         self._kit = store.active
         self._conversation = Conversation()
         self._task: asyncio.Task[str] | None = None
@@ -66,6 +75,15 @@ class Backend(QAbstractListModel):
         self._prompt_cost = 0.0
         self._output_cost = 0.0
         self._started: float | None = None
+
+        # Points waiting to be saved, and the state of the request that made
+        # them. A structured reply arrives whole, so only the wait is shown.
+        self._drafts: list[Draft] = []
+        self._extract_task: asyncio.Task[None] | None = None
+        self._extract_busy = False
+        self._extract_started: float | None = None
+        self._extract_notice = ""
+        self._extract_failed = False
 
         # Keeps the elapsed time ticking while the endpoint is still silent.
         self._ticker = QTimer(self)
@@ -183,6 +201,41 @@ class Backend(QAbstractListModel):
             "contextWindow": blank.context_window,
         }
 
+    @Property(bool, notify=extractChanged)
+    def extractBusy(self) -> bool:
+        """Whether a text is being split into points right now."""
+        return self._extract_busy
+
+    @Property(str, notify=extractChanged)
+    def extractStatus(self) -> str:
+        """How long the running extraction has been waiting, empty when idle."""
+        if not self._extract_busy or self._extract_started is None:
+            return ""
+        return f"Working\u2026 {time.perf_counter() - self._extract_started:.1f}s"
+
+    @Property(str, notify=extractChanged)
+    def extractNotice(self) -> str:
+        """What the last extraction or save said, shown under the buttons."""
+        return self._extract_notice
+
+    @Property(bool, notify=extractChanged)
+    def extractFailed(self) -> bool:
+        """Whether that notice is a problem rather than a result."""
+        return self._extract_failed
+
+    @Property("QVariantList", notify=draftsChanged)
+    def drafts(self) -> list[dict[str, str]]:
+        """Points of the last extraction, as rows the page can drop."""
+        return [
+            {"question": draft.question, "answer": draft.answer, "source": draft.source}
+            for draft in self._drafts
+        ]
+
+    @Property(int, notify=extractChanged)
+    def libraryCount(self) -> int:
+        """How many points the file holds, so a save is seen to have happened."""
+        return len(self._library.points)
+
     # --- slots ---------------------------------------------------------
 
     @Slot(str)
@@ -241,6 +294,66 @@ class Backend(QAbstractListModel):
         self.endResetModel()
         self._started = None
         self.statsChanged.emit()
+
+    @Slot(str)
+    def extract(self, text: str) -> None:
+        """Split one pasted text into points, on the active kit's endpoint.
+
+        The kit is taken here, so switching it while the request runs changes
+        the next one and leaves this alone. A text too large for the window is
+        refused before a token is spent.
+        """
+        body = text.strip()
+        if self._extract_busy or not body:
+            return
+        try:
+            knowledge.check_length(body, self._kit)
+        except knowledge.InputTooLong as exc:
+            self._set_extract_notice(str(exc), failed=True)
+            return
+
+        self._drafts = []
+        self.draftsChanged.emit()
+        self._set_extract_notice("")
+        self._extract_started = time.perf_counter()
+        self._set_extract_busy(True)
+        self._extract_task = asyncio.create_task(self._run_extract(self._kit, body))
+
+    @Slot()
+    def stopExtract(self) -> None:
+        if self._extract_task is not None and not self._extract_task.done():
+            self._extract_task.cancel()
+
+    @Slot(int)
+    def dropDraft(self, row: int) -> None:
+        """Forget one point of the last extraction, before it is saved."""
+        if not 0 <= row < len(self._drafts):
+            return
+        del self._drafts[row]
+        self.draftsChanged.emit()
+
+    @Slot(str)
+    def saveDrafts(self, topic: str) -> None:
+        """Append the kept points to the library; the notice counts them."""
+        title = topic.strip()
+        if not self._drafts:
+            self._set_extract_notice("There is nothing to save.", failed=True)
+            return
+        if not title:
+            self._set_extract_notice("Name the topic before saving.", failed=True)
+            return
+        try:
+            added, skipped = self._library.add(self._drafts, title)
+        except OSError as exc:
+            self._set_extract_notice(f"Could not write the library file: {exc}", failed=True)
+            return
+
+        self._drafts = []
+        self.draftsChanged.emit()
+        message = f"Saved {added} " + ("point" if added == 1 else "points")
+        if skipped:
+            message += f", skipped {skipped} already stored"
+        self._set_extract_notice(message + ".")
 
     # --- internals -----------------------------------------------------
 
@@ -320,8 +433,11 @@ class Backend(QAbstractListModel):
         self.dataChanged.emit(index, index, [self.StatsRole])
 
     def _tick(self) -> None:
-        self._refresh_reply_stats()
-        self.statsChanged.emit()
+        if self._busy:
+            self._refresh_reply_stats()
+            self.statsChanged.emit()
+        if self._extract_busy:
+            self.extractChanged.emit()
 
     def _append_row(self, role: str, text: str = "") -> int:
         """Announce the row, then let the conversation create it."""
@@ -352,11 +468,50 @@ class Backend(QAbstractListModel):
         if self._busy == busy:
             return
         self._busy = busy
-        if busy:
+        self._update_ticker()
+        self.busyChanged.emit()
+
+    async def _run_extract(self, kit: Kit, text: str) -> None:
+        """Ask for the points whole, then hold them until they are saved."""
+        try:
+            result = await llm.structured_reply(
+                kit, knowledge.INSTRUCTIONS, text, knowledge.Extraction
+            )
+        except asyncio.CancelledError:
+            # Nothing arrived, so there is nothing to keep.
+            raise
+        except Exception as exc:  # shown verbatim in the window
+            self._set_extract_notice(str(exc) or type(exc).__name__, failed=True)
+        else:
+            self._drafts = knowledge.drafts(result)
+            self.draftsChanged.emit()
+            if self._drafts:
+                self._set_extract_notice(f"{len(self._drafts)} points ready to save.")
+            else:
+                self._set_extract_notice("The model found no knowledge points.", failed=True)
+        finally:
+            self._extract_started = None
+            self._set_extract_busy(False)
+            self.extractChanged.emit()
+
+    def _set_extract_busy(self, busy: bool) -> None:
+        if self._extract_busy == busy:
+            return
+        self._extract_busy = busy
+        self._update_ticker()
+        self.extractChanged.emit()
+
+    def _set_extract_notice(self, notice: str, *, failed: bool = False) -> None:
+        self._extract_notice = notice
+        self._extract_failed = failed
+        self.extractChanged.emit()
+
+    def _update_ticker(self) -> None:
+        """The one timer serves both waits, and stops when neither is running."""
+        if self._busy or self._extract_busy:
             self._ticker.start()
         else:
             self._ticker.stop()
-        self.busyChanged.emit()
 
 
 def kits_path() -> Path:
@@ -365,11 +520,17 @@ def kits_path() -> Path:
     return Path(base, "kits.json")
 
 
+def library_path() -> Path:
+    """Where the knowledge points live; one file until a real store replaces it."""
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
+    return Path(base, "knowledge.json")
+
+
 def main() -> int:
     app = QGuiApplication(sys.argv)
     app.setApplicationName("Sciscitor")
 
-    backend = Backend(KitStore(kits_path()))
+    backend = Backend(KitStore(kits_path()), Library(library_path()))
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
     engine.load(QUrl.fromLocalFile(str(QML_FILE)))
