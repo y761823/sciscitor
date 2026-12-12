@@ -11,6 +11,11 @@ import QtQuick.Layouts
 Dialog {
     id: dialog
 
+    // Page the next opening lands on, and the row to select in it. A row of
+    // -1 keeps the first one, which is where the menu bar's entry leads.
+    property string startPage: "kits"
+    property int startRow: -1
+
     // Shrink with the window, so a small window still shows the whole page.
     anchors.centerIn: parent
     width: Math.min(840, parent ? parent.width - 40 : 840)
@@ -21,12 +26,27 @@ Dialog {
 
     onOpened: dialog.load()
 
+    // Both pages fill themselves on open, so switching category loses nothing
+    // the reader typed before switching.
     function load() {
+        const promptsFirst = dialog.startPage === "prompts"
         kitPage.load()
+        promptPage.load(promptsFirst ? dialog.startRow : -1)
+        categories.currentIndex = promptsFirst ? 1 : 0
     }
 
+    // OK writes every page; false tells the window to stay open.
     function apply() {
-        return kitPage.apply()
+        if (!kitPage.apply())
+            return false
+        return promptPage.apply()
+    }
+
+    // Open on one page, at one row of it.
+    function openAt(page, row) {
+        dialog.startPage = page
+        dialog.startRow = row
+        dialog.open()
     }
 
     contentItem: RowLayout {
@@ -37,13 +57,14 @@ Dialog {
             Layout.preferredWidth: 140
             Layout.fillHeight: true
             clip: true
-            model: ["Kits"]
+            model: ["Kits", "Prompts"]
             currentIndex: 0
 
             delegate: ItemDelegate {
                 width: ListView.view.width
                 text: modelData
                 highlighted: ListView.isCurrentItem
+                onClicked: categories.currentIndex = index
             }
         }
 
@@ -62,6 +83,11 @@ Dialog {
             KitSettings {
                 id: kitPage
                 objectName: "kitSettings"
+            }
+
+            PromptSettings {
+                id: promptPage
+                objectName: "promptSettings"
             }
         }
     }

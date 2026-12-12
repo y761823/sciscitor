@@ -3,14 +3,26 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 
-// The extract page: one pasted text in, a list of question/answer points out.
+// The extract page: what goes in on the left, what comes back on the right.
 // Nothing reaches the library before Save, and every point can be dropped
-// first; the draft lives in the backend, so switching pages keeps it.
+// first; the draft lives in the backend, so switching pages keeps it. The
+// prompt is chosen above both halves and kept, so the next start begins where
+// this one left off.
+//
+// The two halves take the page height together rather than sharing one column:
+// a long passage can no longer push the points out of sight, and the points
+// can no longer squeeze the passage into a slit.
 Item {
     id: page
 
     // Muted text colour, handed down by the window so both pages match.
     property color mutedColor: "#808080"
+
+    // What the last attempt to switch the prompt said.
+    property string promptError: ""
+
+    // Raised when the reader wants to rewrite the prompts from here.
+    signal editPrompts()
 
     function run() {
         if (backend.extractBusy) {
@@ -18,6 +30,16 @@ Item {
             return
         }
         backend.extract(sourceField.text.trim())
+    }
+
+    // The list is replaced whenever the settings page saves, so the highlight
+    // follows the prompt the backend holds rather than the last click.
+    Connections {
+        target: backend
+
+        function onPromptsChanged() {
+            promptChoice.currentIndex = backend.activePromptIndex
+        }
     }
 
     ColumnLayout {
@@ -29,110 +51,211 @@ Item {
             spacing: 8
 
             Label {
-                text: "Topic"
+                text: "Prompt"
             }
 
-            TextField {
-                id: topicField
+            ComboBox {
+                id: promptChoice
                 Layout.fillWidth: true
-                placeholderText: "What this text is about"
+                // The running request keeps the prompt it started with.
+                enabled: !backend.extractBusy
+                model: backend.promptNames
+                currentIndex: backend.activePromptIndex
+                onActivated: function (index) {
+                    page.promptError = backend.selectPrompt(textAt(index))
+                    if (page.promptError.length > 0)
+                        currentIndex = backend.activePromptIndex
+                }
             }
 
             Button {
-                text: backend.extractBusy ? "Stop" : "Extract"
-                enabled: backend.extractBusy || sourceField.text.trim().length > 0
-                onClicked: page.run()
+                text: "Edit\u2026"
+                onClicked: page.editPrompts()
             }
         }
 
-        TextArea {
-            id: sourceField
-            Layout.fillWidth: true
-            Layout.preferredHeight: 140
-            wrapMode: TextArea.Wrap
-            selectByMouse: true
-            placeholderText: "Paste the text to split into knowledge points"
-        }
-
-        // While the request runs the page only counts the seconds: a
-        // structured reply arrives whole, so there is nothing to stream.
         Label {
             Layout.fillWidth: true
-            visible: backend.extractStatus.length > 0
-            text: backend.extractStatus
-            color: page.mutedColor
-            font.pixelSize: 12
-        }
-
-        Label {
-            Layout.fillWidth: true
-            visible: backend.extractNotice.length > 0
-            text: backend.extractNotice
-            color: backend.extractFailed ? "#b3261e" : page.mutedColor
+            visible: page.promptError.length > 0
+            text: page.promptError
+            color: "#b3261e"
             font.pixelSize: 12
             wrapMode: Text.Wrap
         }
 
-        ListView {
-            id: draftList
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            spacing: 6
-            model: backend.drafts
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
+            spacing: 12
 
-            delegate: RowLayout {
-                required property var modelData
-                required property int index
-
-                width: ListView.view.width
+            // --- the passage that goes in -----------------------------
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredWidth: 1
                 spacing: 8
 
-                ColumnLayout {
+                Label {
+                    text: "Topic"
+                }
+
+                TextField {
+                    id: topicField
                     Layout.fillWidth: true
-                    spacing: 2
+                    placeholderText: "What this text is about"
+                }
 
-                    Label {
-                        Layout.fillWidth: true
-                        text: modelData.question
-                        font.bold: true
-                        wrapMode: Text.Wrap
-                    }
+                // A TextArea is not scrollable on its own; it sits in a
+                // ScrollView, which is also where its scrollbar lives.
+                ScrollView {
+                    id: sourceBox
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    // Pinned to the viewport: without it the view sizes itself
+                    // from the wrapped text, which sizes itself from the view.
+                    contentWidth: availableWidth
+                    // Always in sight, so a long passage never looks cut short.
+                    ScrollBar.vertical.policy: ScrollBar.AlwaysOn
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-                    Label {
-                        Layout.fillWidth: true
-                        text: modelData.answer
-                        color: page.mutedColor
-                        wrapMode: Text.Wrap
+                    TextArea {
+                        id: sourceField
+                        width: parent.width
+                        wrapMode: TextArea.Wrap
+                        selectByMouse: true
+                        placeholderText: "Paste the text to split into knowledge points"
                     }
                 }
 
                 Button {
-                    Layout.alignment: Qt.AlignTop
-                    text: "Drop"
-                    onClicked: backend.dropDraft(index)
+                    Layout.fillWidth: true
+                    text: backend.extractBusy ? "Stop" : "Extract"
+                    enabled: backend.extractBusy || sourceField.text.trim().length > 0
+                    onClicked: page.run()
                 }
             }
-        }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-
-            Label {
+            // --- the points that come back ----------------------------
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: backend.drafts.length + " to save  \u00b7  "
-                      + backend.libraryCount + " in the library"
-                color: page.mutedColor
-                font.pixelSize: 12
-            }
+                Layout.fillHeight: true
+                Layout.preferredWidth: 1
+                spacing: 8
 
-            Button {
-                text: "Save"
-                enabled: backend.drafts.length > 0 && topicField.text.trim().length > 0
-                onClicked: backend.saveDrafts(topicField.text)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Label {
+                        text: "Points"
+                        font.bold: true
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: backend.drafts.length + " to save  \u00b7  "
+                              + backend.libraryCount + " in the library"
+                        color: page.mutedColor
+                        font.pixelSize: 12
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideLeft
+                    }
+                }
+
+                // While the request runs the page only counts the seconds: a
+                // structured reply arrives whole, so there is nothing to stream.
+                Label {
+                    Layout.fillWidth: true
+                    visible: backend.extractStatus.length > 0
+                    text: backend.extractStatus
+                    color: page.mutedColor
+                    font.pixelSize: 12
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: backend.extractNotice.length > 0
+                    text: backend.extractNotice
+                    color: backend.extractFailed ? "#b3261e" : page.mutedColor
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    ListView {
+                        id: draftList
+                        anchors.fill: parent
+                        clip: true
+                        spacing: 6
+                        model: backend.drafts
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar {}
+
+                        delegate: RowLayout {
+                            required property var modelData
+                            required property int index
+
+                            width: ListView.view.width
+                            spacing: 8
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.question
+                                    font.bold: true
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.answer
+                                    color: page.mutedColor
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+
+                            Button {
+                                Layout.alignment: Qt.AlignTop
+                                text: "Drop"
+                                onClicked: backend.dropDraft(index)
+                            }
+                        }
+                    }
+
+                    // The empty half says what to do with it.
+                    Label {
+                        anchors.centerIn: parent
+                        width: parent.width - 24
+                        visible: backend.drafts.length === 0 && !backend.extractBusy
+                        text: "Nothing yet. Paste a passage on the left and press Extract."
+                        color: page.mutedColor
+                        font.pixelSize: 12
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    Button {
+                        text: "Save"
+                        enabled: backend.drafts.length > 0 && topicField.text.trim().length > 0
+                        onClicked: backend.saveDrafts(topicField.text)
+                    }
+                }
             }
         }
     }

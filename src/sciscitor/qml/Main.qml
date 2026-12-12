@@ -10,10 +10,10 @@ import "settings"
 // loses nothing.
 ApplicationWindow {
     id: window
-    width: 720
-    height: 560
-    minimumWidth: 360
-    minimumHeight: 320
+    width: 980
+    height: 660
+    minimumWidth: 620
+    minimumHeight: 440
     visible: true
     title: "Sciscitor"
 
@@ -33,7 +33,7 @@ ApplicationWindow {
 
             MenuItem {
                 text: "Settings\u2026"
-                onTriggered: settingsDialog.open()
+                onTriggered: settingsDialog.openAt("kits", -1)
             }
         }
 
@@ -88,7 +88,7 @@ ApplicationWindow {
 
         MenuItem {
             text: "Edit kits\u2026"
-            onTriggered: settingsDialog.open()
+            onTriggered: settingsDialog.openAt("kits", -1)
         }
     }
 
@@ -148,6 +148,8 @@ ApplicationWindow {
             ExtractPage {
                 objectName: "extractPage"
                 mutedColor: window.palette.mid
+                // Editing starts on the prompt the page is extracting with.
+                onEditPrompts: settingsDialog.openAt("prompts", backend.activePromptIndex)
             }
         }
     }

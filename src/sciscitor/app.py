@@ -27,6 +27,7 @@ from .library import Draft, Library
 from .llm import client, knowledge
 from .llm.conversation import ASSISTANT, ERROR, USER, Conversation
 from .llm.kits import Kit, KitStore, kits_from_entries
+from .llm.prompts import PromptStore, is_builtin, prompts_from_entries
 from .llm.usage import FRAMING_TOKENS, AnswerStats, SessionStats, Usage, token_cost
 
 QML_FILE = Path(__file__).with_name("qml") / "Main.qml"
@@ -44,13 +45,15 @@ class Backend(QAbstractListModel):
     The extract page is served from the same object: `drafts` holds the points
     the last extraction produced and are still unsaved, and every message the
     page shows comes back through `extractNotice` so a failed request can
-    report itself without QML polling.
+    report itself without QML polling. `prompts` is the list the page's prompt
+    choice reads, one of which is active.
     """
 
     busyChanged = Signal()
     streamingRowChanged = Signal()
     statsChanged = Signal()
     kitChanged = Signal()
+    promptsChanged = Signal()
     extractChanged = Signal()
     draftsChanged = Signal()
 
@@ -59,11 +62,19 @@ class Backend(QAbstractListModel):
     StatsRole = Qt.ItemDataRole.UserRole + 3
     ReasoningRole = Qt.ItemDataRole.UserRole + 4
 
-    def __init__(self, store: KitStore, library: Library, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        store: KitStore,
+        prompt_store: PromptStore,
+        library: Library,
+        parent: QObject | None = None,
+    ) -> None:
         super().__init__(parent)
         self._store = store
         self._library = library
         self._kit = store.active
+        self._prompt_store = prompt_store
+        self._prompt = prompt_store.active
         self._conversation = Conversation()
         self._task: asyncio.Task[str] | None = None
         self._reply_row = -1
@@ -201,6 +212,36 @@ class Backend(QAbstractListModel):
             "contextWindow": blank.context_window,
         }
 
+    @Property("QStringList", notify=promptsChanged)
+    def promptNames(self) -> list[str]:
+        """Names offered by the extract page's prompt choice."""
+        return [prompt.name for prompt in self._prompt_store.prompts]
+
+    @Property(int, notify=promptsChanged)
+    def activePromptIndex(self) -> int:
+        """Row of the prompt the next extraction uses."""
+        for index, prompt in enumerate(self._prompt_store.prompts):
+            if prompt.name == self._prompt.name:
+                return index
+        return 0
+
+    @Property("QVariantList", notify=promptsChanged)
+    def prompts(self) -> list[dict[str, object]]:
+        """Every prompt as the settings page reads it."""
+        return [
+            {
+                "name": prompt.name,
+                "instructions": prompt.instructions,
+                "builtin": is_builtin(prompt),
+            }
+            for prompt in self._prompt_store.prompts
+        ]
+
+    @Property("QVariantMap", constant=True)
+    def promptTemplate(self) -> dict[str, object]:
+        """Fields a prompt starts from when the reader adds one."""
+        return {"name": "New prompt", "instructions": "", "builtin": False}
+
     @Property(bool, notify=extractChanged)
     def extractBusy(self) -> bool:
         """Whether a text is being split into points right now."""
@@ -284,6 +325,32 @@ class Backend(QAbstractListModel):
         if self._task is not None and not self._task.done():
             self._task.cancel()
 
+    @Slot(str, result=str)
+    def selectPrompt(self, name: str) -> str:
+        """Switch the prompt the next extraction uses; empty string means done."""
+        try:
+            self._prompt = self._prompt_store.select(name)
+        except OSError as exc:
+            return f"Could not save the prompts file: {exc}"
+        self.promptsChanged.emit()
+        return ""
+
+    @Slot("QVariantList", result=str)
+    def savePrompts(self, entries: list) -> str:
+        """Store the list edited in the settings page; an empty string means saved.
+
+        Editing the list never switches what the next extraction uses: the
+        active prompt moves only when its own row was removed.
+        """
+        try:
+            self._prompt = self._prompt_store.replace_all(prompts_from_entries(entries))
+        except ValueError as exc:
+            return str(exc)
+        except OSError as exc:
+            return f"Could not save the prompts file: {exc}"
+        self.promptsChanged.emit()
+        return ""
+
     @Slot()
     def newChat(self) -> None:
         self.stop()
@@ -299,15 +366,16 @@ class Backend(QAbstractListModel):
     def extract(self, text: str) -> None:
         """Split one pasted text into points, on the active kit's endpoint.
 
-        The kit is taken here, so switching it while the request runs changes
-        the next one and leaves this alone. A text too large for the window is
-        refused before a token is spent.
+        The kit and the prompt are taken here, so switching either while the
+        request runs changes the next one and leaves this alone. A text too
+        large for the window is refused before a token is spent.
         """
         body = text.strip()
         if self._extract_busy or not body:
             return
+        prompt = self._prompt
         try:
-            knowledge.check_length(body, self._kit)
+            knowledge.check_length(body, self._kit, prompt.instructions)
         except knowledge.InputTooLong as exc:
             self._set_extract_notice(str(exc), failed=True)
             return
@@ -317,7 +385,10 @@ class Backend(QAbstractListModel):
         self._set_extract_notice("")
         self._extract_started = time.perf_counter()
         self._set_extract_busy(True)
-        self._extract_task = asyncio.create_task(self._run_extract(self._kit, body))
+        self._extract_task = asyncio.create_task(
+            self._run_extract(self._kit, prompt.instructions, body)
+        )
+        self._extract_task.add_done_callback(self._report_extract_failure)
 
     @Slot()
     def stopExtract(self) -> None:
@@ -471,19 +542,26 @@ class Backend(QAbstractListModel):
         self._update_ticker()
         self.busyChanged.emit()
 
-    async def _run_extract(self, kit: Kit, text: str) -> None:
-        """Ask for the points whole, then hold them until they are saved."""
+    async def _run_extract(self, kit: Kit, instructions: str, text: str) -> None:
+        """Ask for the points whole, then hold them until they are saved.
+
+        Every way out of here says something: a request that ends with no word
+        in the window is indistinguishable from a request that never ran.
+        """
         try:
-            result = await client.structured_reply(
-                kit, knowledge.INSTRUCTIONS, text, knowledge.Extraction
-            )
+            result = await client.structured_reply(kit, instructions, text, knowledge.Extraction)
+            # Reading the reply is part of the same attempt, so a shape this
+            # code cannot read is reported like any other failure.
+            drafts = knowledge.drafts(result)
         except asyncio.CancelledError:
-            # Nothing arrived, so there is nothing to keep.
+            # Nothing arrived, so there is nothing to keep, but the reader is
+            # owed the reason the button went back to Extract.
+            self._set_extract_notice("Extraction stopped.")
             raise
         except Exception as exc:  # shown verbatim in the window
             self._set_extract_notice(str(exc) or type(exc).__name__, failed=True)
         else:
-            self._drafts = knowledge.drafts(result)
+            self._drafts = drafts
             self.draftsChanged.emit()
             if self._drafts:
                 self._set_extract_notice(f"{len(self._drafts)} points ready to save.")
@@ -493,6 +571,18 @@ class Backend(QAbstractListModel):
             self._extract_started = None
             self._set_extract_busy(False)
             self.extractChanged.emit()
+
+    def _report_extract_failure(self, task: asyncio.Task[None]) -> None:
+        """Last net: an extraction that died unreported still says so.
+
+        Anything raised outside the handler above -- while tidying up, say --
+        would otherwise finish with the button flipping back in silence.
+        """
+        if task.cancelled():
+            return
+        error = task.exception()
+        if error is not None:
+            self._set_extract_notice(f"{type(error).__name__}: {error}", failed=True)
 
     def _set_extract_busy(self, busy: bool) -> None:
         if self._extract_busy == busy:
@@ -520,6 +610,12 @@ def kits_path() -> Path:
     return Path(base, "kits.json")
 
 
+def prompts_path() -> Path:
+    """Where the reader's own prompts live, beside the kits."""
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
+    return Path(base, "prompts.json")
+
+
 def library_path() -> Path:
     """Where the knowledge points live; one file until a real store replaces it."""
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
@@ -530,7 +626,7 @@ def main() -> int:
     app = QGuiApplication(sys.argv)
     app.setApplicationName("Sciscitor")
 
-    backend = Backend(KitStore(kits_path()), Library(library_path()))
+    backend = Backend(KitStore(kits_path()), PromptStore(prompts_path()), Library(library_path()))
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
     engine.load(QUrl.fromLocalFile(str(QML_FILE)))

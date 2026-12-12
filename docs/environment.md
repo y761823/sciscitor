@@ -43,7 +43,7 @@ uv sync
 
 ### 3. 配置端点
 
-首次启动时已经有一个名为 `Local Ollama` 的 kit，指向本机 Ollama。需要其他服务时从菜单 `Settings` → `Settings…` 打开配置界面（`Kits` 是其中一页）修改或新建，详见下面的「Kit 配置」。
+首次启动时已经有一个名为 `Local Ollama` 的 kit，指向本机 Ollama。需要其他服务时从菜单 `Settings` → `Settings…` 打开配置界面（`Kits` 是其中一页）修改或新建，详见下面的「Kit 配置」。抽取使用的指令同样在配置界面里改，见「Prompt 配置」。
 
 ## Kit 配置
 
@@ -64,6 +64,25 @@ uv sync
 | Context window | `32768` | 模型的上下文窗口大小，只用于底部累计行的上下文百分比；填 `0` 隐藏百分比 |
 
 运行期配置来自该文件。切换 kit 或保存编辑都会立即写回；文件缺失或损坏时回落成单个默认 kit，窗口照常启动。
+
+## Prompt 配置
+
+`Extract` 页用哪套指令抽取，由一条具名的 prompt 决定；选择器就在该页顶部，选中即写盘，下一次启动沿用。一条 prompt 只有名称和指令文本，`question` / `answer` / `source` 三个输出字段由程序固定，不可配置。
+
+| 内容 | 来源 | 说明 |
+| --- | --- | --- |
+| 内置 prompt | 程序代码 | 目前一条 `Knowledge points`，只读、不随编辑改变，随版本更新；不会写入 prompts.json |
+| 自定义 prompt | `prompts.json` | 在配置界面 `Prompts` 页新建或复制而来，可改名、改文、删除，全部删光也不影响内置项 |
+
+自定义 prompt 存在与 kit 同目录的另一个文件里：
+
+```text
+%LOCALAPPDATA%\Sciscitor\prompts.json
+```
+
+结构为 `{version, active, prompts[]}`，写入先写临时文件再替换；文件缺失、损坏或某行缺名称/缺指令时，该行被忽略，只剩内置项可用。名称在全部 prompt 内唯一（大小写不敏感），因此复制内置项会得到 `Knowledge points 2` 这样的名字；指令留空会在点 OK 时报错。
+
+配置界面 `Prompts` 页的 `OK` 只保存列表，**不改变**当前使用的 prompt；切换只在 `Extract` 页的下拉框里发生，或由「当前项被删除」触发——此时回落到列表第一条，也就是内置项。`Extract` 页的 `Edit…` 打开配置界面并停在当前生效项；从菜单 `Settings` → `Settings…` 进来则停在 `Kits` 页，点左侧 `Prompts` 时选中第一条。
 
 ## 验证安装
 
@@ -94,6 +113,14 @@ kit 只在配置界面点 `OK` 时落盘，点 `Cancel` 丢弃全部改动；另
 **kits.json 里是明文 API key**
 
 该文件按当前用户权限存放，不随仓库分发。共用机器时不要在里面填长期密钥。
+
+**改了 prompt 但没生效**
+
+配置界面 `Prompts` 页点 `OK` 只保存列表，不改变当前使用的 prompt。切换在 `Extract` 页的下拉框里，选中即写盘；`prompts.json` 的 `active` 字段记的就是它。当前项是按名字记录的，所以给它改名会让选择回落到内置项。
+
+**内置 prompt 改不了**
+
+内置项是程序代码里的常量，只读且随版本更新，所以不进 `prompts.json`。要改就用 `Duplicate` 复制一份，副本可以直接编辑。
 
 **报 `Could not save the kits file`**
 

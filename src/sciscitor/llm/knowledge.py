@@ -1,8 +1,8 @@
-"""The prompt and the shape that turn one text into knowledge points.
+"""The shape that turns one text into knowledge points.
 
 The model is asked for one object shaped by ``Extraction``, so the arguments
-it sends are checked before anything reaches the library. Nothing here knows
-about endpoints or Qt; only the wording and the rules live in this module.
+it sends are checked before anything reaches the library. The wording of the
+request lives in ``prompts.py``; nothing here knows about endpoints or Qt.
 """
 
 from __future__ import annotations
@@ -15,22 +15,6 @@ from .usage import estimate_tokens
 
 # Share of the context window the text may take; prompt and reply need the rest.
 CONTEXT_SHARE = 0.8
-
-INSTRUCTIONS = """\
-You read one passage of study material and record the knowledge points it \
-teaches as question and answer pairs.
-
-- A point is one concept, term or rule that can be asked about on its own.
-- question: the term exactly as the passage names it, including the form the \
-passage gives in another language.
-- answer: one complete sentence that answers the question from this passage \
-alone, naming the term rather than starting with a pronoun.
-- source: the passage's own words the answer rests on, copied word for word.
-- Skip examples, headings, asides, repeated points and anything the passage \
-does not explain. Prefer a few self-contained points over many fragments; a \
-page of text usually holds ten to thirty of them.
-- Answer in the language the passage is written in.
-"""
 
 
 class KnowledgePoint(BaseModel):
@@ -51,13 +35,17 @@ class InputTooLong(ValueError):
     """The text cannot be sent without cutting it or overflowing the window."""
 
 
-def check_length(text: str, kit: Kit) -> None:
-    """Refuse a text that would not fit; a window of 0 is unknown and passes."""
+def check_length(text: str, kit: Kit, instructions: str) -> None:
+    """Refuse a text that would not fit; a window of 0 is unknown and passes.
+
+    The instructions that will travel beside the text take their share of the
+    window too, so they are counted before a token is spent.
+    """
     window = kit.context_window
     if window <= 0:
         return
     budget = int(window * CONTEXT_SHARE)
-    needed = estimate_tokens(text) + estimate_tokens(INSTRUCTIONS)
+    needed = estimate_tokens(text) + estimate_tokens(instructions)
     if needed > budget:
         raise InputTooLong(
             f"The text is about {needed:,} tokens, and {kit.name} allows "
