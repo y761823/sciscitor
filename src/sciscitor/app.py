@@ -23,7 +23,8 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
-from .library import Draft, Library
+from . import review
+from .library import Draft, Library, Point
 from .llm import client, knowledge
 from .llm.conversation import ASSISTANT, ERROR, USER, Conversation
 from .llm.kits import Kit, KitStore, kits_from_entries
@@ -56,6 +57,7 @@ class Backend(QAbstractListModel):
     promptsChanged = Signal()
     extractChanged = Signal()
     draftsChanged = Signal()
+    reviewChanged = Signal()
 
     RoleRole = Qt.ItemDataRole.UserRole + 1
     TextRole = Qt.ItemDataRole.UserRole + 2
@@ -95,6 +97,13 @@ class Backend(QAbstractListModel):
         self._extract_started: float | None = None
         self._extract_notice = ""
         self._extract_failed = False
+
+        # The review page: the point on screen, whether its answer is open,
+        # and whether Start has been pressed. The ratings are not kept yet, so
+        # there is nothing here to remember about them.
+        self._review_point: Point | None = None
+        self._review_started = False
+        self._review_revealed = False
 
         # Keeps the elapsed time ticking while the endpoint is still silent.
         self._ticker = QTimer(self)
@@ -277,6 +286,31 @@ class Backend(QAbstractListModel):
         """How many points the file holds, so a save is seen to have happened."""
         return len(self._library.points)
 
+    @Property(bool, notify=reviewChanged)
+    def reviewReady(self) -> bool:
+        """Whether the library holds a point to start from."""
+        return bool(self._library.points)
+
+    @Property(bool, notify=reviewChanged)
+    def reviewStarted(self) -> bool:
+        """Whether Start was pressed; the page offers nothing before that."""
+        return self._review_started
+
+    @Property(bool, notify=reviewChanged)
+    def reviewRevealed(self) -> bool:
+        """Whether the answer stands under the question right now."""
+        return self._review_revealed
+
+    @Property(str, notify=reviewChanged)
+    def reviewQuestion(self) -> str:
+        """The point being asked, empty until Start."""
+        return self._review_point.question if self._review_point is not None else ""
+
+    @Property(str, notify=reviewChanged)
+    def reviewAnswer(self) -> str:
+        """Its answer, which the page keeps out of sight until asked."""
+        return self._review_point.answer if self._review_point is not None else ""
+
     # --- slots ---------------------------------------------------------
 
     @Slot(str)
@@ -425,6 +459,41 @@ class Backend(QAbstractListModel):
         if skipped:
             message += f", skipped {skipped} already stored"
         self._set_extract_notice(message + ".")
+        # A save may be the first point the review page has ever had.
+        self.reviewChanged.emit()
+
+    @Slot()
+    def startReview(self) -> None:
+        """Put the first point on screen, under the page's own Start button."""
+        if self._review_started:
+            return
+        point = review.pick(self._library.points)
+        if point is None:
+            return
+        self._review_started = True
+        self._show_review(point)
+
+    @Slot()
+    def revealReview(self) -> None:
+        """Put the answer in place of the button that asked for it.
+
+        One way: the answer stays until the next point replaces it.
+        """
+        if self._review_point is None or self._review_revealed:
+            return
+        self._review_revealed = True
+        self.reviewChanged.emit()
+
+    @Slot()
+    def rateReview(self) -> None:
+        """Move on to the next point; what the reader said is not kept yet.
+
+        Remember, unsure and forgotten all do the same for now.
+        """
+        # TODO: keep the rating and let it decide when a point comes back.
+        if self._review_point is None:
+            return
+        self._show_review(review.pick(self._library.points, self._review_point.id))
 
     # --- internals -----------------------------------------------------
 
@@ -529,6 +598,12 @@ class Backend(QAbstractListModel):
         self.beginRemoveRows(QModelIndex(), row, row)
         self._conversation.remove(row)
         self.endRemoveRows()
+
+    def _show_review(self, point: Point | None) -> None:
+        """Put a point on screen and fold its answer away again."""
+        self._review_point = point
+        self._review_revealed = False
+        self.reviewChanged.emit()
 
     def _adopt_kit(self) -> None:
         """Announce a new active kit: the switch, the model and the totals move."""

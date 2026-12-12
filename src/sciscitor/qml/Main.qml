@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import "settings"
 
 
-// The window is a shell: the menu bar, the kit the requests use, and the two
+// The window is a shell: the menu bar, the kit the requests use, and the three
 // pages below them. Each page keeps its own state, so switching between them
 // loses nothing.
 ApplicationWindow {
@@ -114,13 +114,23 @@ ApplicationWindow {
 
             TabBar {
                 id: pages
+                objectName: "pages"
 
+                // A tab is wide enough for its whole label; the width the style
+                // works out on its own leaves the three of them elided.
                 TabButton {
-                    text: "Chat"
+                    text: "Review"
+                    width: 88
                 }
 
                 TabButton {
                     text: "Extract"
+                    width: 88
+                }
+
+                TabButton {
+                    text: "Chat"
+                    width: 88
                 }
             }
         }
@@ -140,8 +150,8 @@ ApplicationWindow {
             Layout.fillHeight: true
             currentIndex: pages.currentIndex
 
-            ChatPage {
-                objectName: "chatPage"
+            ReviewPage {
+                objectName: "reviewPage"
                 mutedColor: window.palette.mid
             }
 
@@ -150,6 +160,11 @@ ApplicationWindow {
                 mutedColor: window.palette.mid
                 // Editing starts on the prompt the page is extracting with.
                 onEditPrompts: settingsDialog.openAt("prompts", backend.activePromptIndex)
+            }
+
+            ChatPage {
+                objectName: "chatPage"
+                mutedColor: window.palette.mid
             }
         }
     }
