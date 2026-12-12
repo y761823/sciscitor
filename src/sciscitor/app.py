@@ -11,11 +11,14 @@ import qasync
 from PySide6.QtCore import (
     Property,
     QAbstractListModel,
+    QLibraryInfo,
+    QLocale,
     QModelIndex,
     QObject,
     QStandardPaths,
     Qt,
     QTimer,
+    QTranslator,
     QUrl,
     Signal,
     Slot,
@@ -23,15 +26,101 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
-from . import review
+from .i18n import CHOICES, FOLLOW_SYSTEM, QT_LOCALES, SOURCE_LANGUAGE, resolve_language
+from .i18n.build import translation_file
 from .library import Draft, Library, Point
 from .llm import client, knowledge
 from .llm.conversation import ASSISTANT, ERROR, USER, Conversation
 from .llm.kits import Kit, KitStore, kits_from_entries
 from .llm.prompts import PromptStore, is_builtin, prompts_from_entries
 from .llm.usage import FRAMING_TOKENS, AnswerStats, SessionStats, Usage, token_cost
+from .review import pick
+from .settings import SettingsStore
 
 QML_FILE = Path(__file__).with_name("qml") / "Main.qml"
+
+
+class Language(QObject):
+    """The language the window speaks, exposed to QML as `language`.
+
+    The saved choice is applied before the window loads, so the first frame is
+    already in the right language, and it changes only when the Common page
+    applies a new one -- Cancel in the settings window leaves the language
+    alone, like every other field. `changed` is what asks the engine to read
+    every qsTr() again; the window connects it, so nothing here holds on to the
+    engine and the window can be torn down without this object outliving it.
+    """
+
+    changed = Signal()
+
+    def __init__(
+        self,
+        app: QGuiApplication,
+        settings: SettingsStore,
+        cache: Path | None = None,
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._app = app
+        self._settings = settings
+        self._translators: list[QTranslator] = []
+        # Where a .qm that is not shipped is compiled to, so a start never has to
+        # write next to the sources.
+        self._cache = cache or Path(
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation),
+            "i18n",
+        )
+        self._install(self._current())
+
+    @Property("QStringList", constant=True)
+    def choices(self) -> list[str]:
+        """Every option the Common page offers, in the order it shows them."""
+        return list(CHOICES)
+
+    @Property(str, notify=changed)
+    def choice(self) -> str:
+        """The saved choice; following the system while none was ever made."""
+        return self._settings.language or FOLLOW_SYSTEM
+
+    def _current(self) -> str:
+        """The language in effect now, for the system as it stands today."""
+        return self._settings.language_code(QLocale.system().uiLanguages())
+
+    @Slot(str, result=str)
+    def applyChoice(self, choice: str) -> str:
+        """Store and show one choice; an empty string means it was applied."""
+        try:
+            self._settings.set_language(choice)
+        except (OSError, ValueError) as exc:
+            return str(exc)
+        self._install(resolve_language(choice, QLocale.system().uiLanguages()))
+        self.changed.emit()
+        return ""
+
+    def _install(self, language: str) -> None:
+        """Put one language's translations in place, or none for the source one."""
+        for translator in self._translators:
+            self._app.removeTranslator(translator)
+        self._translators = []
+        if language == SOURCE_LANGUAGE:
+            return
+
+        # Qt's own strings -- the standard buttons of a dialog, the menus of
+        # its controls -- come from the translations that ship beside PySide6.
+        # They go in first, so this project's files win where both speak.
+        qt = QTranslator(self)
+        directory = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+        if qt.load(QLocale(QT_LOCALES.get(language, language)), "qtbase", "_", directory):
+            self._app.installTranslator(qt)
+            self._translators.append(qt)
+
+        path = translation_file(language, self._cache)
+        if path is None:
+            return
+        translator = QTranslator(self)
+        if translator.load(str(path)):
+            self._app.installTranslator(translator)
+            self._translators.append(translator)
 
 
 class Backend(QAbstractListModel):
@@ -261,7 +350,8 @@ class Backend(QAbstractListModel):
         """How long the running extraction has been waiting, empty when idle."""
         if not self._extract_busy or self._extract_started is None:
             return ""
-        return f"Working\u2026 {time.perf_counter() - self._extract_started:.1f}s"
+        elapsed = time.perf_counter() - self._extract_started
+        return self.tr("Working\u2026 {seconds:.1f}s").format(seconds=elapsed)
 
     @Property(str, notify=extractChanged)
     def extractNotice(self) -> str:
@@ -337,7 +427,7 @@ class Backend(QAbstractListModel):
         try:
             self._kit = self._store.select(name)
         except OSError as exc:
-            return f"Could not save the kits file: {exc}"
+            return self.tr("Could not save the kits file: {error}").format(error=exc)
         self._adopt_kit()
         return ""
 
@@ -350,7 +440,7 @@ class Backend(QAbstractListModel):
         except ValueError as exc:
             return str(exc)
         except OSError as exc:
-            return f"Could not save the kits file: {exc}"
+            return self.tr("Could not save the kits file: {error}").format(error=exc)
         self._adopt_kit()
         return ""
 
@@ -365,7 +455,7 @@ class Backend(QAbstractListModel):
         try:
             self._prompt = self._prompt_store.select(name)
         except OSError as exc:
-            return f"Could not save the prompts file: {exc}"
+            return self.tr("Could not save the prompts file: {error}").format(error=exc)
         self.promptsChanged.emit()
         return ""
 
@@ -381,7 +471,7 @@ class Backend(QAbstractListModel):
         except ValueError as exc:
             return str(exc)
         except OSError as exc:
-            return f"Could not save the prompts file: {exc}"
+            return self.tr("Could not save the prompts file: {error}").format(error=exc)
         self.promptsChanged.emit()
         return ""
 
@@ -411,7 +501,19 @@ class Backend(QAbstractListModel):
         try:
             knowledge.check_length(body, self._kit, prompt.instructions)
         except knowledge.InputTooLong as exc:
-            self._set_extract_notice(str(exc), failed=True)
+            self._set_extract_notice(
+                self.tr(
+                    "The text is about {needed:,} tokens, and {kit} allows {budget:,} "
+                    "of its {window:,}-token context window. Shorten the text, or pick "
+                    "a kit with a larger window."
+                ).format(
+                    needed=exc.needed,
+                    kit=exc.kit,
+                    budget=exc.budget,
+                    window=exc.window,
+                ),
+                failed=True,
+            )
             return
 
         self._drafts = []
@@ -442,23 +544,28 @@ class Backend(QAbstractListModel):
         """Append the kept points to the library; the notice counts them."""
         title = topic.strip()
         if not self._drafts:
-            self._set_extract_notice("There is nothing to save.", failed=True)
+            self._set_extract_notice(self.tr("There is nothing to save."), failed=True)
             return
         if not title:
-            self._set_extract_notice("Name the topic before saving.", failed=True)
+            self._set_extract_notice(self.tr("Name the topic before saving."), failed=True)
             return
         try:
             added, skipped = self._library.add(self._drafts, title)
         except OSError as exc:
-            self._set_extract_notice(f"Could not write the library file: {exc}", failed=True)
+            self._set_extract_notice(
+                self.tr("Could not write the library file: {error}").format(error=exc),
+                failed=True,
+            )
             return
 
         self._drafts = []
         self.draftsChanged.emit()
-        message = f"Saved {added} " + ("point" if added == 1 else "points")
+        # Both counts go through Qt's plurals, so English gets its two forms
+        # and the languages that have none read the same either way.
+        parts = [self.tr("Saved %n point(s).", "", added)]
         if skipped:
-            message += f", skipped {skipped} already stored"
-        self._set_extract_notice(message + ".")
+            parts.append(self.tr("Skipped %n already stored.", "", skipped))
+        self._set_extract_notice(" ".join(parts))
         # A save may be the first point the review page has ever had.
         self.reviewChanged.emit()
 
@@ -467,7 +574,7 @@ class Backend(QAbstractListModel):
         """Put the first point on screen, under the page's own Start button."""
         if self._review_started:
             return
-        point = review.pick(self._library.points)
+        point = pick(self._library.points)
         if point is None:
             return
         self._review_started = True
@@ -493,7 +600,7 @@ class Backend(QAbstractListModel):
         # TODO: keep the rating and let it decide when a point comes back.
         if self._review_point is None:
             return
-        self._show_review(review.pick(self._library.points, self._review_point.id))
+        self._show_review(pick(self._library.points, self._review_point.id))
 
     # --- internals -----------------------------------------------------
 
@@ -631,7 +738,7 @@ class Backend(QAbstractListModel):
         except asyncio.CancelledError:
             # Nothing arrived, so there is nothing to keep, but the reader is
             # owed the reason the button went back to Extract.
-            self._set_extract_notice("Extraction stopped.")
+            self._set_extract_notice(self.tr("Extraction stopped."))
             raise
         except Exception as exc:  # shown verbatim in the window
             self._set_extract_notice(str(exc) or type(exc).__name__, failed=True)
@@ -639,9 +746,13 @@ class Backend(QAbstractListModel):
             self._drafts = drafts
             self.draftsChanged.emit()
             if self._drafts:
-                self._set_extract_notice(f"{len(self._drafts)} points ready to save.")
+                self._set_extract_notice(
+                    self.tr("%n point(s) ready to save.", "", len(self._drafts))
+                )
             else:
-                self._set_extract_notice("The model found no knowledge points.", failed=True)
+                self._set_extract_notice(
+                    self.tr("The model found no knowledge points."), failed=True
+                )
         finally:
             self._extract_started = None
             self._set_extract_busy(False)
@@ -697,13 +808,26 @@ def library_path() -> Path:
     return Path(base, "knowledge.json")
 
 
+def settings_path() -> Path:
+    """Where the reader's own choices live, beside the kits and the prompts."""
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
+    return Path(base, "settings.ini")
+
+
 def main() -> int:
     app = QGuiApplication(sys.argv)
     app.setApplicationName("Sciscitor")
 
     backend = Backend(KitStore(kits_path()), PromptStore(prompts_path()), Library(library_path()))
     engine = QQmlApplicationEngine()
+    # The language is installed before anything loads, so no frame is drawn in
+    # a language the reader did not ask for. The engine connects to the language
+    # rather than the other way round: it then owns the connection and nothing
+    # keeps it from being torn down below.
+    language = Language(app, SettingsStore(settings_path()))
+    language.changed.connect(engine.retranslate)
     engine.rootContext().setContextProperty("backend", backend)
+    engine.rootContext().setContextProperty("language", language)
     engine.load(QUrl.fromLocalFile(str(QML_FILE)))
     if not engine.rootObjects():
         print(f"sciscitor: could not load {QML_FILE}", file=sys.stderr)

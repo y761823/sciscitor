@@ -40,7 +40,7 @@ Item {
                 Label {
                     Layout.fillWidth: true
                     visible: !backend.reviewReady
-                    text: "The library is empty. Save a few points on the Extract page first."
+                    text: qsTr("The library is empty. Save a few points on the Extract page first.")
                     color: page.mutedColor
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -48,7 +48,7 @@ Item {
 
                 Button {
                     Layout.alignment: Qt.AlignHCenter
-                    text: "Start"
+                    text: qsTr("Start")
                     enabled: backend.reviewReady
                     onClicked: backend.startReview()
                 }
@@ -86,7 +86,7 @@ Item {
             Button {
                 anchors.fill: parent
                 visible: !backend.reviewRevealed
-                text: "Show answer"
+                text: qsTr("Show answer")
                 onClicked: backend.revealReview()
             }
 
@@ -118,21 +118,21 @@ Item {
             // None of the three reaches further than the next question yet.
             Button {
                 Layout.fillWidth: true
-                text: "Remember"
+                text: qsTr("Remember")
                 enabled: backend.reviewRevealed
                 onClicked: page.rate()
             }
 
             Button {
                 Layout.fillWidth: true
-                text: "Unsure"
+                text: qsTr("Unsure")
                 enabled: backend.reviewRevealed
                 onClicked: page.rate()
             }
 
             Button {
                 Layout.fillWidth: true
-                text: "Forgot"
+                text: qsTr("Forgot")
                 enabled: backend.reviewRevealed
                 onClicked: page.rate()
             }

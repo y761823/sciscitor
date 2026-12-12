@@ -39,7 +39,7 @@ Item {
             }
 
             Button {
-                text: "New chat"
+                text: qsTr("New chat")
                 enabled: transcript.count > 0
                 onClicked: clearDialog.open()
             }
@@ -82,7 +82,7 @@ Item {
             Label {
                 anchors.centerIn: parent
                 visible: transcript.count === 0
-                text: "Ask a question to start."
+                text: qsTr("Ask a question to start.")
                 color: page.mutedColor
             }
         }
@@ -96,7 +96,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 84
                 wrapMode: TextArea.Wrap
-                placeholderText: "Ask a question"
+                placeholderText: qsTr("Ask a question")
                 selectByMouse: true
 
                 Keys.onPressed: (event) => {
@@ -115,7 +115,7 @@ Item {
 
             Button {
                 Layout.alignment: Qt.AlignBottom
-                text: backend.busy ? "Stop" : "Send"
+                text: backend.busy ? qsTr("Stop") : qsTr("Send")
                 enabled: backend.busy || promptField.text.trim().length > 0
                 onClicked: page.send()
             }
@@ -136,12 +136,16 @@ Item {
     Dialog {
         id: clearDialog
         anchors.centerIn: parent
+        // A width of its own: left to work one out from the label, the dialog
+        // re-reads every qsTr() under it on a language change and reports a
+        // binding loop on implicitWidth while it does.
+        width: 320
         modal: true
-        title: "New chat"
+        title: qsTr("New chat")
         standardButtons: Dialog.Ok | Dialog.Cancel
 
         Label {
-            text: "Discard this conversation?"
+            text: qsTr("Discard this conversation?")
         }
 
         onAccepted: {

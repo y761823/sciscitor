@@ -51,7 +51,7 @@ Item {
             spacing: 8
 
             Label {
-                text: "Prompt"
+                text: qsTr("Prompt")
             }
 
             ComboBox {
@@ -69,7 +69,7 @@ Item {
             }
 
             Button {
-                text: "Edit\u2026"
+                text: qsTr("Edit\u2026")
                 onClicked: page.editPrompts()
             }
         }
@@ -96,13 +96,13 @@ Item {
                 spacing: 8
 
                 Label {
-                    text: "Topic"
+                    text: qsTr("Topic")
                 }
 
                 TextField {
                     id: topicField
                     Layout.fillWidth: true
-                    placeholderText: "What this text is about"
+                    placeholderText: qsTr("What this text is about")
                 }
 
                 // A TextArea is not scrollable on its own; it sits in a
@@ -124,13 +124,13 @@ Item {
                         width: parent.width
                         wrapMode: TextArea.Wrap
                         selectByMouse: true
-                        placeholderText: "Paste the text to split into knowledge points"
+                        placeholderText: qsTr("Paste the text to split into knowledge points")
                     }
                 }
 
                 Button {
                     Layout.fillWidth: true
-                    text: backend.extractBusy ? "Stop" : "Extract"
+                    text: backend.extractBusy ? qsTr("Stop") : qsTr("Extract")
                     enabled: backend.extractBusy || sourceField.text.trim().length > 0
                     onClicked: page.run()
                 }
@@ -148,14 +148,15 @@ Item {
                     spacing: 8
 
                     Label {
-                        text: "Points"
+                        text: qsTr("Points")
                         font.bold: true
                     }
 
                     Label {
                         Layout.fillWidth: true
-                        text: backend.drafts.length + " to save  \u00b7  "
-                              + backend.libraryCount + " in the library"
+                        text: qsTr("%1 to save").arg(backend.drafts.length)
+                              + "  \u00b7  "
+                              + qsTr("%1 in the library").arg(backend.libraryCount)
                         color: page.mutedColor
                         font.pixelSize: 12
                         horizontalAlignment: Text.AlignRight
@@ -223,7 +224,7 @@ Item {
 
                             Button {
                                 Layout.alignment: Qt.AlignTop
-                                text: "Drop"
+                                text: qsTr("Drop")
                                 onClicked: backend.dropDraft(index)
                             }
                         }
@@ -234,7 +235,7 @@ Item {
                         anchors.centerIn: parent
                         width: parent.width - 24
                         visible: backend.drafts.length === 0 && !backend.extractBusy
-                        text: "Nothing yet. Paste a passage on the left and press Extract."
+                        text: qsTr("Nothing yet. Paste a passage on the left and press Extract.")
                         color: page.mutedColor
                         font.pixelSize: 12
                         horizontalAlignment: Text.AlignHCenter
@@ -251,7 +252,7 @@ Item {
                     }
 
                     Button {
-                        text: "Save"
+                        text: qsTr("Save")
                         enabled: backend.drafts.length > 0 && topicField.text.trim().length > 0
                         onClicked: backend.saveDrafts(topicField.text)
                     }

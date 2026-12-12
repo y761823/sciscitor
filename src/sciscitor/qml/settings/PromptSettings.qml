@@ -103,8 +103,11 @@ Item {
         anchors.fill: parent
         spacing: 16
 
+        // Capped as well as preferred: the list inside fills its width, which
+        // otherwise leaves this column without an upper bound beside the form.
         ColumnLayout {
             Layout.preferredWidth: 180
+            Layout.maximumWidth: 180
             Layout.fillHeight: true
             spacing: 8
 
@@ -126,7 +129,7 @@ Item {
                     required property int index
 
                     width: ListView.view.width
-                    text: name + (builtin ? " (built-in)" : "")
+                    text: builtin ? qsTr("%1 (built-in)").arg(name) : name
                     highlighted: ListView.isCurrentItem
                     onClicked: {
                         page.selected = index
@@ -137,20 +140,20 @@ Item {
 
             Button {
                 Layout.fillWidth: true
-                text: "Add"
+                text: qsTr("Add")
                 onClicked: page.add(backend.promptTemplate)
             }
 
             Button {
                 Layout.fillWidth: true
-                text: "Duplicate"
+                text: qsTr("Duplicate")
                 enabled: draft.count > 0
                 onClicked: page.add(draft.get(page.selected))
             }
 
             Button {
                 Layout.fillWidth: true
-                text: "Remove"
+                text: qsTr("Remove")
                 // The prompts that came with the program always stay.
                 enabled: draft.count > 0 && !page.editingBuiltin
                 onClicked: {
@@ -173,20 +176,20 @@ Item {
                 columnSpacing: 12
 
                 Label {
-                    text: "Name"
+                    text: qsTr("Name")
                 }
 
                 TextField {
                     id: nameField
                     Layout.fillWidth: true
                     readOnly: page.editingBuiltin
-                    placeholderText: "Name of this prompt"
+                    placeholderText: qsTr("Name of this prompt")
                     onTextEdited: draft.setProperty(page.selected, "name", text)
                 }
             }
 
             Label {
-                text: "Instructions"
+                text: qsTr("Instructions")
             }
 
             TextArea {
@@ -196,15 +199,17 @@ Item {
                 readOnly: page.editingBuiltin
                 wrapMode: TextArea.Wrap
                 selectByMouse: true
-                placeholderText: "What the model should do with the pasted text"
+                placeholderText: qsTr("What the model should do with the pasted text")
                 onTextEdited: draft.setProperty(page.selected, "instructions", text)
             }
 
             Label {
                 Layout.fillWidth: true
                 visible: page.editingBuiltin
-                text: "This prompt came with the program, so it cannot be changed and is "
-                      + "updated with each version. Use Duplicate to start your own copy."
+                text: qsTr("This prompt came with the program, so it cannot be changed "
+                           + "and is updated with each version.")
+                      + " "
+                      + qsTr("Use Duplicate to start your own copy.")
                 color: palette.mid
                 font.pixelSize: 12
                 wrapMode: Text.Wrap

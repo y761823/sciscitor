@@ -95,8 +95,11 @@ Item {
         anchors.fill: parent
         spacing: 16
 
+        // Capped as well as preferred: the list inside fills its width, which
+        // otherwise leaves this column without an upper bound beside the form.
         ColumnLayout {
             Layout.preferredWidth: 180
+            Layout.maximumWidth: 180
             Layout.fillHeight: true
             spacing: 8
 
@@ -123,20 +126,20 @@ Item {
 
             Button {
                 Layout.fillWidth: true
-                text: "Add"
+                text: qsTr("Add")
                 onClicked: page.add(backend.kitTemplate)
             }
 
             Button {
                 Layout.fillWidth: true
-                text: "Duplicate"
+                text: qsTr("Duplicate")
                 enabled: draft.count > 0
                 onClicked: page.add(draft.get(page.selected))
             }
 
             Button {
                 Layout.fillWidth: true
-                text: "Remove"
+                text: qsTr("Remove")
                 // One kit always has to remain, since it is what requests use.
                 enabled: draft.count > 1
                 onClicked: {
@@ -160,18 +163,18 @@ Item {
                 rowSpacing: 8
 
                 Label {
-                    text: "Name"
+                    text: qsTr("Name")
                 }
 
                 TextField {
                     id: nameField
                     Layout.fillWidth: true
-                    placeholderText: "Name of this kit"
+                    placeholderText: qsTr("Name of this kit")
                     onTextEdited: draft.setProperty(page.selected, "name", text)
                 }
 
                 Label {
-                    text: "Base URL"
+                    text: qsTr("Base URL")
                 }
 
                 TextField {
@@ -183,19 +186,19 @@ Item {
                 }
 
                 Label {
-                    text: "API key"
+                    text: qsTr("API key")
                 }
 
                 TextField {
                     id: keyField
                     Layout.fillWidth: true
-                    placeholderText: "Any value works for local servers"
+                    placeholderText: qsTr("Any value works for local servers")
                     selectByMouse: true
                     onTextEdited: draft.setProperty(page.selected, "apiKey", text)
                 }
 
                 Label {
-                    text: "Model"
+                    text: qsTr("Model")
                 }
 
                 TextField {
@@ -206,13 +209,13 @@ Item {
                 }
 
                 Label {
-                    text: "Context window"
+                    text: qsTr("Context window")
                 }
 
                 TextField {
                     id: windowField
                     Layout.fillWidth: true
-                    placeholderText: "0 hides the percentage"
+                    placeholderText: qsTr("0 hides the percentage")
                     validator: IntValidator {
                         bottom: 0
                     }

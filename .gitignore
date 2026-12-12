@@ -15,6 +15,9 @@ build/
 dist/
 *.egg-info/
 
+# Compiled translations, built from the .ts files beside them
+*.qm
+
 # Editors
 .vscode/
 .idea/

@@ -32,7 +32,22 @@ class Extraction(BaseModel):
 
 
 class InputTooLong(ValueError):
-    """The text cannot be sent without cutting it or overflowing the window."""
+    """The text cannot be sent without cutting it or overflowing the window.
+
+    The counts travel with the error, so a window that refuses the text in
+    another language can rebuild the same sentence from them.
+    """
+
+    def __init__(self, needed: int, budget: int, window: int, kit: str) -> None:
+        super().__init__(
+            f"The text is about {needed:,} tokens, and {kit} allows "
+            f"{budget:,} of its {window:,}-token context window. "
+            f"Shorten the text, or pick a kit with a larger window."
+        )
+        self.needed = needed
+        self.budget = budget
+        self.window = window
+        self.kit = kit
 
 
 def check_length(text: str, kit: Kit, instructions: str) -> None:
@@ -47,11 +62,7 @@ def check_length(text: str, kit: Kit, instructions: str) -> None:
     budget = int(window * CONTEXT_SHARE)
     needed = estimate_tokens(text) + estimate_tokens(instructions)
     if needed > budget:
-        raise InputTooLong(
-            f"The text is about {needed:,} tokens, and {kit.name} allows "
-            f"{budget:,} of its {window:,}-token context window. "
-            f"Shorten the text, or pick a kit with a larger window."
-        )
+        raise InputTooLong(needed, budget, window, kit.name)
 
 
 def drafts(result: object) -> list[Draft]:

@@ -1,0 +1,439 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="ja" sourcelanguage="en">
+<context>
+    <name>Backend</name>
+    <message>
+        <location filename="../app.py" line="357"/>
+        <source>Working… {seconds:.1f}s</source>
+        <translation>処理中… {seconds:.1f} 秒</translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="433"/>
+        <location filename="../app.py" line="446"/>
+        <source>Could not save the kits file: {error}</source>
+        <translation>キットのファイルを保存できませんでした: {error}</translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="461"/>
+        <location filename="../app.py" line="477"/>
+        <source>Could not save the prompts file: {error}</source>
+        <translation>プロンプトのファイルを保存できませんでした: {error}</translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="509"/>
+        <source>The text is about {needed:,} tokens, and {kit} allows {budget:,} of its {window:,}-token context window. Shorten the text, or pick a kit with a larger window.</source>
+        <translation>このテキストは約 {needed:,} トークンありますが、{kit} で使えるのは {window:,} トークンの文脈ウィンドウのうち {budget:,} トークンです。テキストを短くするか、より大きなウィンドウのキットを選んでください。</translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="550"/>
+        <source>There is nothing to save.</source>
+        <translation>保存するものはありません。</translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="553"/>
+        <source>Name the topic before saving.</source>
+        <translation>保存する前にトピックを入力してください。</translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="559"/>
+        <source>Could not write the library file: {error}</source>
+        <translation>ナレッジベースのファイルに書き込めませんでした: {error}</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../app.py" line="568"/>
+        <source>Saved %n point(s).</source>
+        <translation>
+            <numerusform>%n 個の知識ポイントを保存しました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../app.py" line="570"/>
+        <source>Skipped %n already stored.</source>
+        <translation>
+            <numerusform>%n 個は既に保存済みのため飛ばしました。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="744"/>
+        <source>Extraction stopped.</source>
+        <translation>抽出を停止しました。</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../app.py" line="753"/>
+        <source>%n point(s) ready to save.</source>
+        <translation>
+            <numerusform>保存待ちの知識ポイントが %n 個あります。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="757"/>
+        <source>The model found no knowledge points.</source>
+        <translation>モデルは知識ポイントを見つけられませんでした。</translation>
+    </message>
+</context>
+<context>
+    <name>ChatPage</name>
+    <message>
+        <location filename="../qml/ChatPage.qml" line="42"/>
+        <location filename="../qml/ChatPage.qml" line="140"/>
+        <source>New chat</source>
+        <translation>新しいチャット</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChatPage.qml" line="85"/>
+        <source>Ask a question to start.</source>
+        <translation>質問すると始まります。</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChatPage.qml" line="99"/>
+        <source>Ask a question</source>
+        <translation>質問を入力</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChatPage.qml" line="118"/>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChatPage.qml" line="118"/>
+        <source>Send</source>
+        <translation>送信</translation>
+    </message>
+    <message>
+        <location filename="../qml/ChatPage.qml" line="144"/>
+        <source>Discard this conversation?</source>
+        <translation>この会話を破棄しますか？</translation>
+    </message>
+</context>
+<context>
+    <name>CommonSettings</name>
+    <message>
+        <location filename="../qml/settings/CommonSettings.qml" line="49"/>
+        <source>Follow the system</source>
+        <translation>システムに従う</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/CommonSettings.qml" line="62"/>
+        <source>Language</source>
+        <translation>言語</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/CommonSettings.qml" line="68"/>
+        <source>The window follows the system until a language is chosen here.</source>
+        <translation>ここで言語を選ぶまで、ウィンドウはシステムに従います。</translation>
+    </message>
+</context>
+<context>
+    <name>ExtractPage</name>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="54"/>
+        <source>Prompt</source>
+        <translation>プロンプト</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="72"/>
+        <source>Edit…</source>
+        <translation>編集…</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="99"/>
+        <source>Topic</source>
+        <translation>トピック</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="105"/>
+        <source>What this text is about</source>
+        <translation>このテキストの内容</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="127"/>
+        <source>Paste the text to split into knowledge points</source>
+        <translation>知識ポイントに分けるテキストを貼り付け</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="133"/>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="133"/>
+        <source>Extract</source>
+        <translation>抽出</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="151"/>
+        <source>Points</source>
+        <translation>知識ポイント</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="157"/>
+        <source>%1 to save</source>
+        <translation>保存待ち %1 件</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="159"/>
+        <source>%1 in the library</source>
+        <translation>ナレッジベースに %1 件</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="227"/>
+        <source>Drop</source>
+        <translation>捨てる</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="238"/>
+        <source>Nothing yet. Paste a passage on the left and press Extract.</source>
+        <translation>まだ何もありません。左に文章を貼り付けて「抽出」を押してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="255"/>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+</context>
+<context>
+    <name>KitSettings</name>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="129"/>
+        <source>Add</source>
+        <translation>追加</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="135"/>
+        <source>Duplicate</source>
+        <translation>複製</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="142"/>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="166"/>
+        <source>Name</source>
+        <translation>名前</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="172"/>
+        <source>Name of this kit</source>
+        <translation>このキットの名前</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="177"/>
+        <source>Base URL</source>
+        <translation>ベース URL</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="189"/>
+        <source>API key</source>
+        <translation>API キー</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="195"/>
+        <source>Any value works for local servers</source>
+        <translation>ローカルサーバーなら任意の値で構いません</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="201"/>
+        <source>Model</source>
+        <translation>モデル</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="212"/>
+        <source>Context window</source>
+        <translation>文脈ウィンドウ</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/KitSettings.qml" line="218"/>
+        <source>0 hides the percentage</source>
+        <translation>0 を入れると割合を表示しません</translation>
+    </message>
+</context>
+<context>
+    <name>Main</name>
+    <message>
+        <location filename="../qml/Main.qml" line="32"/>
+        <source>Settings</source>
+        <translation>設定</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="35"/>
+        <source>Settings…</source>
+        <translation>設定…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="45"/>
+        <location filename="../qml/Main.qml" line="105"/>
+        <source>Kit</source>
+        <translation>キット</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="90"/>
+        <source>Edit kits…</source>
+        <translation>キットを編集…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="123"/>
+        <source>Review</source>
+        <translation>復習</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="127"/>
+        <source>Extract</source>
+        <translation>抽出</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="131"/>
+        <source>Chat</source>
+        <translation>チャット</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBubble</name>
+    <message>
+        <location filename="../qml/MessageBubble.qml" line="54"/>
+        <source>You</source>
+        <translation>あなた</translation>
+    </message>
+    <message>
+        <location filename="../qml/MessageBubble.qml" line="55"/>
+        <source>Assistant</source>
+        <translation>アシスタント</translation>
+    </message>
+    <message>
+        <location filename="../qml/MessageBubble.qml" line="55"/>
+        <source>Error</source>
+        <translation>エラー</translation>
+    </message>
+    <message>
+        <location filename="../qml/MessageBubble.qml" line="79"/>
+        <source>Thinking…</source>
+        <translation>思考中…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MessageBubble.qml" line="79"/>
+        <source>Reasoning</source>
+        <translation>推論</translation>
+    </message>
+</context>
+<context>
+    <name>PromptSettings</name>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="132"/>
+        <source>%1 (built-in)</source>
+        <translation>%1（組み込み）</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="143"/>
+        <source>Add</source>
+        <translation>追加</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="149"/>
+        <source>Duplicate</source>
+        <translation>複製</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="156"/>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="179"/>
+        <source>Name</source>
+        <translation>名前</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="186"/>
+        <source>Name of this prompt</source>
+        <translation>このプロンプトの名前</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="192"/>
+        <source>Instructions</source>
+        <translation>指示</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="202"/>
+        <source>What the model should do with the pasted text</source>
+        <translation>貼り付けたテキストをモデルがどう扱うか</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="209"/>
+        <source>This prompt came with the program, so it cannot be changed and is updated with each version.</source>
+        <translation>このプロンプトはプログラムに付属するもので、変更はできず、バージョンごとに更新されます。</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/PromptSettings.qml" line="212"/>
+        <source>Use Duplicate to start your own copy.</source>
+        <translation>「複製」で自分のコピーを作れます。</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewPage</name>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="43"/>
+        <source>The library is empty. Save a few points on the Extract page first.</source>
+        <translation>ナレッジベースは空です。まず「抽出」ページでいくつか知識ポイントを保存してください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="51"/>
+        <source>Start</source>
+        <translation>開始</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="89"/>
+        <source>Show answer</source>
+        <translation>答えを表示</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="121"/>
+        <source>Remember</source>
+        <translation>覚えた</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="128"/>
+        <source>Unsure</source>
+        <translation>あいまい</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="135"/>
+        <source>Forgot</source>
+        <translation>忘れた</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsDialog</name>
+    <message>
+        <location filename="../qml/settings/SettingsDialog.qml" line="30"/>
+        <source>Settings</source>
+        <translation>設定</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SettingsDialog.qml" line="86"/>
+        <source>Common</source>
+        <translation>一般</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SettingsDialog.qml" line="86"/>
+        <source>Kits</source>
+        <translation>キット</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SettingsDialog.qml" line="86"/>
+        <source>Prompts</source>
+        <translation>プロンプト</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SettingsDialog.qml" line="137"/>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <location filename="../qml/settings/SettingsDialog.qml" line="143"/>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+</context>
+</TS>

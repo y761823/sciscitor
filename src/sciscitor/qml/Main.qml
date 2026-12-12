@@ -29,11 +29,11 @@ ApplicationWindow {
 
     menuBar: MenuBar {
         Menu {
-            title: "Settings"
+            title: qsTr("Settings")
 
             MenuItem {
-                text: "Settings\u2026"
-                onTriggered: settingsDialog.openAt("kits", -1)
+                text: qsTr("Settings\u2026")
+                onTriggered: settingsDialog.open()
             }
         }
 
@@ -42,7 +42,7 @@ ApplicationWindow {
         Menu {
             id: kitMenu
             objectName: "kitMenu"
-            title: "Kit"
+            title: qsTr("Kit")
             onAboutToShow: rebuild()
 
             function rebuild() {
@@ -87,7 +87,7 @@ ApplicationWindow {
         id: editComponent
 
         MenuItem {
-            text: "Edit kits\u2026"
+            text: qsTr("Edit kits\u2026")
             onTriggered: settingsDialog.openAt("kits", -1)
         }
     }
@@ -102,7 +102,7 @@ ApplicationWindow {
             spacing: 8
 
             Label {
-                text: "Kit"
+                text: qsTr("Kit")
             }
 
             Label {
@@ -116,21 +116,19 @@ ApplicationWindow {
                 id: pages
                 objectName: "pages"
 
-                // A tab is wide enough for its whole label; the width the style
-                // works out on its own leaves the three of them elided.
+                // A tab is as wide as its own label: the styles' own width
+                // elides them, and another language's word can be longer than
+                // the English one rather than shorter.
                 TabButton {
-                    text: "Review"
-                    width: 88
+                    text: qsTr("Review")
                 }
 
                 TabButton {
-                    text: "Extract"
-                    width: 88
+                    text: qsTr("Extract")
                 }
 
                 TabButton {
-                    text: "Chat"
-                    width: 88
+                    text: qsTr("Chat")
                 }
             }
         }

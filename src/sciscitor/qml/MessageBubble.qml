@@ -51,8 +51,8 @@ Item {
         spacing: 4
 
         Label {
-            text: bubble.role === "user" ? "You"
-                : bubble.role === "assistant" ? "Assistant" : "Error"
+            text: bubble.role === "user" ? qsTr("You")
+                : bubble.role === "assistant" ? qsTr("Assistant") : qsTr("Error")
             font.bold: true
             color: bubble.isError ? "#b3261e" : palette.mid
         }
@@ -76,7 +76,7 @@ Item {
                 }
 
                 Label {
-                    text: bubble.thinking ? "Thinking\u2026" : "Reasoning"
+                    text: bubble.thinking ? qsTr("Thinking\u2026") : qsTr("Reasoning")
                     color: palette.mid
                     font.pixelSize: 12
                 }

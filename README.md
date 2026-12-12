@@ -20,7 +20,7 @@
 | Python | 3.12 / 3.13 | 无需手工安装，`uv sync` 自动下载并托管 |
 | 模型后端 | 任一 | 本地 Ollama（可选，见 [docs/ollama.md](docs/ollama.md)）或任意 OpenAI 兼容 API |
 
-组件清单与常见问题见 [docs/environment.md](docs/environment.md)。
+组件清单与常见问题见 [docs/environment.md](docs/environment.md)，多语言与译文维护见 [docs/i18n.md](docs/i18n.md)。
 
 ## 运行
 
@@ -34,6 +34,8 @@ uv run sciscitor
 窗口顶部是菜单栏。`Settings` → `Settings…` 打开配置界面，`Kits` 是其中的一页：左列是全部 kit，可以新增、复制、删除，右侧编辑名称、Base URL、API Key、模型和上下文窗口。点 OK 才写入配置文件，点 Cancel 不落盘；列表里选中的那一行同时也是之后请求所用的 kit。`Kit` 菜单列出全部 kit，当前使用的那一项带勾，点另一项即切换，末尾的 `Edit kits…` 直接打开配置界面的这一页。头部灰字显示当前 kit 和它使用的模型；切换只影响下一个请求，正在输出的回答不受影响。
 
 问答按轮次保留在窗口里，每次提问都把整段对话一起发给模型，回答按 Markdown 渲染，可以选中复制。
+
+从菜单 `Settings` → `Settings…` 打开的配置界面落在首项 `Common`，只有一项设置：界面语言，单选跟随系统 / English / 简体中文 / 日本語。默认跟随系统（按系统的首选语言列表，`zh*` 走简体、`ja*` 走日文、`en*` 走英文，一个都没有则英文），点 OK 后整窗立即换语言，不需要重启，Cancel 不改语言。选择记在用户配置目录下的 `settings.ini`，从未选过则不写任何键。
 
 窗口顶部有两个页：`Chat` 是问答，`Extract` 把一段文本拆成知识点。`Extract` 页左边是输入（主题、粘贴的文本、`Extract` 按钮），右边是抽取出的条目，两栏各占满窗口高度。页顶选择用哪套指令（prompt）来抽取：内置的 `Knowledge points` 只读、随版本更新，旁边的 `Edit…` 打开配置界面的 `Prompts` 页，复制一份即可改成自己的；选择会记住，下一次抽取直接沿用。在左边粘入文本，点 `Extract` 后模型返回若干「问题 → 答案」对：问题是被定义的术语，答案是一句完整的定义，另附原文出处。结果先列在右边，可以逐条删除，改好主题后点 `Save` 才落盘，追加到用户配置目录下的 `knowledge.json`，已存在的问题按「忽略大小写、空白和标点」判重并跳过，保存后提示新增与跳过的条数。
 
