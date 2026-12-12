@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sciscitor.kits import (
+from sciscitor.llm.kits import (
     DEFAULT_BASE_URL,
     DEFAULT_CONTEXT_WINDOW,
     DEFAULT_KIT_NAME,

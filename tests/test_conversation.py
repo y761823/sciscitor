@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from langchain_core.messages import AIMessage, HumanMessage
 
-from sciscitor.conversation import ASSISTANT, ERROR, USER, Conversation
+from sciscitor.llm.conversation import ASSISTANT, ERROR, USER, Conversation
 
 
 def test_rows_keep_the_order_of_the_exchange():

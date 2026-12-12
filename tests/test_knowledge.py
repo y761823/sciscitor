@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from sciscitor import knowledge
-from sciscitor.kits import Kit
+from sciscitor.llm import knowledge
+from sciscitor.llm.kits import Kit
 
 KIT = Kit("test", context_window=1000)
 

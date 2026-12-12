@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from ..library import Draft
 from .kits import Kit
-from .library import Draft
 from .usage import estimate_tokens
 
 # Share of the context window the text may take; prompt and reply need the rest.

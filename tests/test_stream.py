@@ -9,9 +9,9 @@ import pytest
 from langchain_core.messages import AIMessageChunk, HumanMessage
 from langchain_openai import ChatOpenAI
 
-from sciscitor import llm
-from sciscitor.kits import Kit
-from sciscitor.usage import Usage
+from sciscitor.llm import client
+from sciscitor.llm.kits import Kit
+from sciscitor.llm.usage import Usage
 
 HELLO = [HumanMessage(content="hello")]
 
@@ -43,14 +43,14 @@ class FakeChat:
 KIT = Kit(name="test", base_url="http://127.0.0.1:1/v1", api_key="test", model="fake")
 
 
-def factory(pieces: list[object], delay: float = 0.0) -> llm.ChatFactory:
+def factory(pieces: list[object], delay: float = 0.0) -> client.ChatFactory:
     def build(kit: Kit) -> FakeChat:
         return FakeChat(pieces, delay)
 
     return build
 
 
-def chunk_factory(chunks: list[FakeChunk]) -> llm.ChatFactory:
+def chunk_factory(chunks: list[FakeChunk]) -> client.ChatFactory:
     """A chat that yields ready-made chunks, usage metadata included."""
 
     class FakeChunkChat:
@@ -64,7 +64,7 @@ def chunk_factory(chunks: list[FakeChunk]) -> llm.ChatFactory:
 async def test_stream_answer_collects_pieces():
     seen: list[str] = []
 
-    answer = await llm.stream_answer(
+    answer = await client.stream_answer(
         KIT, HELLO, seen.append, chat_factory=factory(["Hel", "", "lo"])
     )
 
@@ -75,13 +75,15 @@ async def test_stream_answer_collects_pieces():
 async def test_content_blocks_are_flattened():
     blocks = [{"type": "text", "text": "Hi"}, " there"]
 
-    answer = await llm.stream_answer(KIT, HELLO, lambda piece: None, chat_factory=factory([blocks]))
+    answer = await client.stream_answer(
+        KIT, HELLO, lambda piece: None, chat_factory=factory([blocks])
+    )
 
     assert answer == "Hi there"
 
 
 async def test_null_content_is_skipped():
-    answer = await llm.stream_answer(
+    answer = await client.stream_answer(
         KIT, HELLO, lambda piece: None, chat_factory=factory([None, "ok"])
     )
 
@@ -91,7 +93,9 @@ async def test_null_content_is_skipped():
 async def test_single_block_outside_a_list_is_read():
     block = {"type": "text", "text": "Hi"}
 
-    answer = await llm.stream_answer(KIT, HELLO, lambda piece: None, chat_factory=factory([block]))
+    answer = await client.stream_answer(
+        KIT, HELLO, lambda piece: None, chat_factory=factory([block])
+    )
 
     assert answer == "Hi"
 
@@ -99,7 +103,7 @@ async def test_single_block_outside_a_list_is_read():
 async def test_cancelled_request_keeps_partial_output():
     seen: list[str] = []
     task = asyncio.create_task(
-        llm.stream_answer(
+        client.stream_answer(
             KIT,
             HELLO,
             seen.append,
@@ -125,7 +129,7 @@ async def test_reported_usage_is_copied_to_the_caller():
         FakeChunk("lo", {"input_tokens": 12, "output_tokens": 2, "total_tokens": 14}),
     ]
 
-    answer = await llm.stream_answer(
+    answer = await client.stream_answer(
         KIT, HELLO, lambda piece: None, usage=usage, chat_factory=chunk_factory(chunks)
     )
 
@@ -142,7 +146,7 @@ async def test_reasoning_pieces_are_kept_apart_from_the_answer():
         FakeChunk("Answer"),
     ]
 
-    answer = await llm.stream_answer(
+    answer = await client.stream_answer(
         KIT,
         HELLO,
         seen.append,
@@ -158,29 +162,29 @@ async def test_reasoning_pieces_are_kept_apart_from_the_answer():
 def test_reasoning_and_answer_text_are_read_from_the_same_chunk():
     chunk = FakeChunk("hi", additional_kwargs={"reasoning_content": "thinking"})
 
-    assert llm.chunk_reasoning(chunk) == "thinking"
-    assert llm.chunk_text(chunk) == "hi"
+    assert client.chunk_reasoning(chunk) == "thinking"
+    assert client.chunk_text(chunk) == "hi"
 
 
 def test_client_keeps_the_reasoning_field_of_the_delta():
-    chat = llm.build_chat_model(KIT)
+    chat = client.build_chat_model(KIT)
     # Ollama names the field `reasoning`, DeepSeek names it `reasoning_content`.
     for delta in ({"reasoning": "hmm"}, {"reasoning_content": "hmm"}):
         chunk = {"choices": [{"delta": delta, "finish_reason": None}]}
 
         generation = chat._convert_chunk_to_generation_chunk(chunk, AIMessageChunk, None)
 
-        assert llm.chunk_reasoning(generation.message) == "hmm"
+        assert client.chunk_reasoning(generation.message) == "hmm"
 
 
 def test_client_leaves_a_plain_delta_alone():
-    chat = llm.build_chat_model(KIT)
+    chat = client.build_chat_model(KIT)
     chunk = {"choices": [{"delta": {"content": "hi"}, "finish_reason": None}]}
 
     generation = chat._convert_chunk_to_generation_chunk(chunk, AIMessageChunk, None)
 
-    assert llm.chunk_reasoning(generation.message) == ""
-    assert llm.chunk_text(generation.message) == "hi"
+    assert client.chunk_reasoning(generation.message) == ""
+    assert client.chunk_text(generation.message) == "hi"
 
 
 def test_the_hook_the_reasoning_relies_on_is_still_there():

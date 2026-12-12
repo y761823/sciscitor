@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sciscitor.usage import AnswerStats, SessionStats, Usage, estimate_tokens, token_cost
+from sciscitor.llm.usage import AnswerStats, SessionStats, Usage, estimate_tokens, token_cost
 
 
 def test_latin_text_is_about_four_characters_per_token():

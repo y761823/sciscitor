@@ -23,13 +23,13 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
-from . import knowledge, llm
-from .conversation import ASSISTANT, ERROR, USER, Conversation
-from .kits import Kit, KitStore, kits_from_entries
 from .library import Draft, Library
-from .usage import FRAMING_TOKENS, AnswerStats, SessionStats, Usage, token_cost
+from .llm import client, knowledge
+from .llm.conversation import ASSISTANT, ERROR, USER, Conversation
+from .llm.kits import Kit, KitStore, kits_from_entries
+from .llm.usage import FRAMING_TOKENS, AnswerStats, SessionStats, Usage, token_cost
 
-QML_FILE = Path(__file__).with_name("Main.qml")
+QML_FILE = Path(__file__).with_name("qml") / "Main.qml"
 
 
 class Backend(QAbstractListModel):
@@ -359,7 +359,7 @@ class Backend(QAbstractListModel):
 
     async def _run(self, kit: Kit) -> None:
         try:
-            await llm.stream_answer(
+            await client.stream_answer(
                 kit,
                 self._conversation.history(),
                 self._collect,
@@ -474,7 +474,7 @@ class Backend(QAbstractListModel):
     async def _run_extract(self, kit: Kit, text: str) -> None:
         """Ask for the points whole, then hold them until they are saved."""
         try:
-            result = await llm.structured_reply(
+            result = await client.structured_reply(
                 kit, knowledge.INSTRUCTIONS, text, knowledge.Extraction
             )
         except asyncio.CancelledError:
