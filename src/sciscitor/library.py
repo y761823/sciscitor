@@ -1,14 +1,10 @@
-"""Knowledge points kept in one SQLite table.
+"""Knowledge points kept in one table of the shared data file.
 
 A stand-in for the library this app is heading for: everything the rest of the
 code knows about storage lives here, so the table can grow columns without any
-other module noticing.
-
-The database is opened on demand and then kept open. A reader that has never
-saved a point leaves no file behind, because a missing ``data.db`` is an empty
-library and nothing is written for one. A file that is there but cannot be read
-is reported instead of being read as empty: an empty library would let the next
-save replace whatever the file held.
+other module noticing. The file itself belongs to ``store``; this module only
+keeps the points in memory, read once at start, so a page asking what the
+library holds never touches the disk.
 
 The table carries no schema version, and every start reads it whole. The first
 time a column is added, opening must therefore probe ``PRAGMA table_info`` and
@@ -25,6 +21,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
+
+from .store import Store, StoreError
 
 TABLE = "knowledge_point"
 ID_PREFIX = "k-"
@@ -69,30 +67,23 @@ class Point:
     created_at: str = ""
 
 
-class LibraryError(Exception):
-    """The database could not be read or written."""
-
-
 class Library:
     """Every point in one table, plus the rule that decides what is new.
 
     Opening never raises: a missing file is an empty library, and a file that
     cannot be read leaves ``error`` set, holds no points and refuses every
-    write through ``LibraryError``. Writing does raise, because a save that did
+    write through ``StoreError``. Writing does raise, because a save that did
     not happen is worth telling the reader about.
     """
 
-    def __init__(self, path: Path) -> None:
-        self._path = path
+    def __init__(self, store: Store) -> None:
+        self._store = store
         self._points: list[Point] = []
-        self._connection: sqlite3.Connection | None = None
-        self._error = ""
-        if path.exists():
-            self._load()
+        self._load()
 
     @property
     def path(self) -> Path:
-        return self._path
+        return self._store.path
 
     @property
     def points(self) -> tuple[Point, ...]:
@@ -100,8 +91,8 @@ class Library:
 
     @property
     def error(self) -> str:
-        """Why the library could not be opened, empty when it did."""
-        return self._error
+        """Why the data file could not be opened, empty when it did."""
+        return self._store.error
 
     def count(self) -> int:
         """How many points are stored, without copying them out."""
@@ -117,8 +108,6 @@ class Library:
         table wins and the newcomer is dropped. The batch goes in as one
         transaction, so a failure halfway leaves the table as it was.
         """
-        if self._error:
-            raise LibraryError(self._error)
         stamp = now or datetime.now(UTC).isoformat(timespec="seconds")
         label = topic.strip()
         known = {normalize(point.question) for point in self._points}
@@ -143,39 +132,28 @@ class Library:
             )
             number += 1
         if added:
-            self._store(added)
+            self._save(added)
             self._points.extend(added)
         return len(added), skipped
 
-    def close(self) -> None:
-        """Close the database; safe to call when nothing was ever opened."""
-        if self._connection is not None:
-            self._connection.close()
-            self._connection = None
-
     def _load(self) -> None:
-        """Open the file once and keep every point in memory.
+        """Read every point once, at start.
 
-        A file that is not a database is caught here, at start, rather than on
-        the first save, when the reason would arrive too late to act on. A file
-        whose table is still missing is an empty library, not a broken one: the
-        table is made with the first save.
+        A file that is not a database has already been caught by the store, and
+        a file whose table is still missing is an empty library, not a broken
+        one: the table is made with the first save.
         """
-        try:
-            connection = sqlite3.connect(self._path)
-        except (OSError, sqlite3.Error) as exc:
-            self._error = _note(self._path, exc)
+        connection = self._store.connection()
+        if connection is None:
             return
         try:
             rows = _rows(connection)
         except sqlite3.Error as exc:
-            connection.close()
-            self._error = _note(self._path, exc)
+            self._store.mark(exc)
             return
-        self._connection = connection
         self._points = [point for row in rows if (point := _point_from_row(row)) is not None]
 
-    def _store(self, points: Iterable[Point]) -> None:
+    def _save(self, points: Iterable[Point]) -> None:
         """Write a whole batch in one transaction, or write nothing at all."""
         rows = [
             (
@@ -190,39 +168,20 @@ class Library:
             for point in points
         ]
         try:
-            connection = self._open()
+            connection = self._store.writable()
             with connection:
+                connection.execute(_SCHEMA)
                 connection.executemany(
                     f"INSERT INTO {TABLE} ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     rows,
                 )
         except (OSError, sqlite3.Error) as exc:
-            raise LibraryError(_note(self._path, exc)) from exc
-
-    def _open(self) -> sqlite3.Connection:
-        """The open connection, making the file and the table on first write."""
-        if self._connection is not None:
-            return self._connection
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(self._path)
-        try:
-            with connection:
-                connection.execute(_SCHEMA)
-        except sqlite3.Error:
-            connection.close()
-            raise
-        self._connection = connection
-        return connection
+            raise StoreError(self._store.reason(exc)) from exc
 
 
 def normalize(text: str) -> str:
     """Case-, spacing- and punctuation-blind form used to spot repeats."""
     return "".join(ch for ch in unicodedata.normalize("NFKC", text).casefold() if ch.isalnum())
-
-
-def _note(path: Path, exc: Exception) -> str:
-    """The reason a start or a save failed, short enough for one line."""
-    return f"{path.name}: {exc}"
 
 
 def _rows(connection: sqlite3.Connection) -> list[Sequence[object]]:

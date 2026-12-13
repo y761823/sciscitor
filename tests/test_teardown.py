@@ -28,14 +28,16 @@ SCRIPT = textwrap.dedent(
     from sciscitor.llm.kits import KitStore
     from sciscitor.llm.prompts import PromptStore
     from sciscitor.settings import SettingsStore
+    from sciscitor.store import Store
 
     base = Path(mkdtemp()).resolve()
     app = QGuiApplication([])
     app.setApplicationName("Probe")
+    database = Store(base / "data.db")
     backend = Backend(
         KitStore(base / "kits.json"),
-        PromptStore(base / "prompts.json"),
-        Library(base / "data.db"),
+        PromptStore(database),
+        Library(database),
     )
     engine = QQmlApplicationEngine()
     language = Language(app, SettingsStore(base / "settings.ini"), cache=base / "i18n")

@@ -17,7 +17,8 @@ Item {
     // Whether that row came with the program; its text is not ours to change.
     property bool editingBuiltin: false
 
-    // What the backend answered when the last save was tried.
+    // What the backend answered when the last save was tried, or why the data
+    // file could not be opened at all.
     property string error: ""
 
     // Fill the draft from the backend; the window calls this on open with the
@@ -27,7 +28,9 @@ Item {
         const prompts = backend.prompts
         for (let i = 0; i < prompts.length; ++i)
             draft.append(copyOf(prompts[i]))
-        page.error = ""
+        // A file that could not be opened leaves only the built-in prompts
+        // here, which would look like the reader's own went missing.
+        page.error = backend.dataError
         page.selected = Math.max(0, Math.min(row, draft.count - 1))
         page.showPrompt(page.selected)
     }

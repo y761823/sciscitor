@@ -7,13 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from sciscitor.library import Draft, Library, LibraryError, normalize
+from sciscitor.library import Draft, Library, normalize
+from sciscitor.store import Store, StoreError
 
 LIBRARY_FILE = Path("data.db")
 
 
 def library(tmp_path: Path) -> Library:
-    return Library(tmp_path / LIBRARY_FILE)
+    return Library(Store(tmp_path / LIBRARY_FILE))
 
 
 def rows(tmp_path: Path) -> list[tuple]:
@@ -145,7 +146,7 @@ def test_a_failed_save_leaves_the_table_as_it_was(tmp_path):
     # unique index halfway through instead of being turned away beforehand.
     store(tmp_path, [("k-0009", "sneaked", "a2", "Topic", "sneaked")])
 
-    with pytest.raises(LibraryError):
+    with pytest.raises(StoreError):
         points.add([Draft("fresh", "a3"), Draft("sneaked", "a4")], "Topic")
 
     assert [row[1] for row in rows(tmp_path)] == ["stored", "sneaked"]
@@ -153,9 +154,10 @@ def test_a_failed_save_leaves_the_table_as_it_was(tmp_path):
 
 
 def test_a_closed_library_opens_again_on_the_next_save(tmp_path):
-    points = library(tmp_path)
+    store = Store(tmp_path / LIBRARY_FILE)
+    points = Library(store)
     points.add([Draft("q1", "a1")], "One")
-    points.close()
+    store.close()
 
     assert points.add([Draft("q2", "a2")], "Two") == (1, 0)
     assert [point.id for point in points.points] == ["k-0001", "k-0002"]
@@ -169,7 +171,7 @@ def test_a_file_that_is_not_a_database_is_reported(tmp_path):
 
     assert points.points == ()
     assert "data.db" in points.error
-    with pytest.raises(LibraryError, match="data.db"):
+    with pytest.raises(StoreError, match="data.db"):
         points.add([Draft("q", "a")], "Topic")
 
 

@@ -28,7 +28,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 
 from .i18n import CHOICES, FOLLOW_SYSTEM, QT_LOCALES, SOURCE_LANGUAGE, resolve_language
 from .i18n.build import translation_file
-from .library import Draft, Library, LibraryError, Point
+from .library import Draft, Library, Point
 from .llm import client, knowledge
 from .llm.conversation import ASSISTANT, ERROR, USER, Conversation
 from .llm.kits import Kit, KitStore, kits_from_entries
@@ -36,6 +36,7 @@ from .llm.prompts import PromptStore, is_builtin, prompts_from_entries
 from .llm.usage import FRAMING_TOKENS, AnswerStats, SessionStats, Usage, token_cost
 from .review import pick
 from .settings import SettingsStore
+from .store import Store, StoreError
 
 QML_FILE = Path(__file__).with_name("qml") / "Main.qml"
 
@@ -377,12 +378,12 @@ class Backend(QAbstractListModel):
         return self._library.count()
 
     @Property(str, constant=True)
-    def libraryError(self) -> str:
-        """Why the library could not be opened, empty when it did.
+    def dataError(self) -> str:
+        """Why the data file could not be opened, empty when it did.
 
-        An unreadable database leaves the library empty for the whole session,
-        so this never changes from one value to another: the pages read it once
-        and a start is what retries.
+        An unreadable file leaves both the library and the prompts behind for
+        the whole session, so this never changes from one value to another: the
+        pages read it once and a start is what retries.
         """
         return self._library.error
 
@@ -464,8 +465,8 @@ class Backend(QAbstractListModel):
         """Switch the prompt the next extraction uses; empty string means done."""
         try:
             self._prompt = self._prompt_store.select(name)
-        except OSError as exc:
-            return self.tr("Could not save the prompts file: {error}").format(error=exc)
+        except StoreError as exc:
+            return self.tr("Could not save the prompts: {error}").format(error=exc)
         self.promptsChanged.emit()
         return ""
 
@@ -480,8 +481,8 @@ class Backend(QAbstractListModel):
             self._prompt = self._prompt_store.replace_all(prompts_from_entries(entries))
         except ValueError as exc:
             return str(exc)
-        except OSError as exc:
-            return self.tr("Could not save the prompts file: {error}").format(error=exc)
+        except StoreError as exc:
+            return self.tr("Could not save the prompts: {error}").format(error=exc)
         self.promptsChanged.emit()
         return ""
 
@@ -570,7 +571,7 @@ class Backend(QAbstractListModel):
             return
         try:
             added, skipped = self._library.add(self._drafts, title)
-        except LibraryError as exc:
+        except StoreError as exc:
             self._set_extract_notice(
                 self.tr("Could not save to the library: {error}").format(error=exc),
                 failed=True,
@@ -815,14 +816,8 @@ def kits_path() -> Path:
     return Path(base, "kits.json")
 
 
-def prompts_path() -> Path:
-    """Where the reader's own prompts live, beside the kits."""
-    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
-    return Path(base, "prompts.json")
-
-
 def data_path() -> Path:
-    """Where the knowledge points live, beside the kits and the prompts."""
+    """Where the knowledge points and the reader's prompts live, beside the kits."""
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
     return Path(base, "data.db")
 
@@ -837,8 +832,10 @@ def main() -> int:
     app = QGuiApplication(sys.argv)
     app.setApplicationName("Sciscitor")
 
-    library = Library(data_path())
-    backend = Backend(KitStore(kits_path()), PromptStore(prompts_path()), library)
+    database = Store(data_path())
+    library = Library(database)
+    prompts = PromptStore(database)
+    backend = Backend(KitStore(kits_path()), prompts, library)
     engine = QQmlApplicationEngine()
     # The language is installed before anything loads, so no frame is drawn in
     # a language the reader did not ask for. The engine connects to the language
@@ -856,9 +853,9 @@ def main() -> int:
     loop = qasync.QEventLoop(app)
     asyncio.set_event_loop(loop)
     app.aboutToQuit.connect(loop.stop)
-    # The database is closed on the way out, so nothing is left holding the
-    # file open after the window goes.
-    app.aboutToQuit.connect(library.close)
+    # The data file is closed on the way out, so nothing is left holding it
+    # open after the window goes.
+    app.aboutToQuit.connect(database.close)
     with loop:
         loop.run_forever()
 

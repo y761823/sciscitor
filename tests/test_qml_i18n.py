@@ -21,6 +21,7 @@ from sciscitor.library import Library
 from sciscitor.llm.kits import KitStore
 from sciscitor.llm.prompts import PromptStore
 from sciscitor.settings import SettingsStore
+from sciscitor.store import Store
 
 # Everything Qt prints during the tests, so a binding loop cannot pass unseen.
 MESSAGES: list[str] = []
@@ -38,10 +39,11 @@ def window(tmp_path_factory):
 
     app = QGuiApplication.instance() or QGuiApplication([])
     base = tmp_path_factory.mktemp("config")
+    database = Store(base / "data.db")
     backend = Backend(
         KitStore(base / "kits.json"),
-        PromptStore(base / "prompts.json"),
-        Library(base / "data.db"),
+        PromptStore(database),
+        Library(database),
     )
     engine = QQmlApplicationEngine()
     # An empty cache, so the translations have to come from the sources.
@@ -110,6 +112,7 @@ def test_the_window_speaks_chinese(window):
     # The notices the backend writes are translated in the same change.
     assert backend.tr("Extraction stopped.") == "抽取已停止。"
     assert backend.tr("Could not save to the library: {error}") == "无法保存到知识库：{error}"
+    assert backend.tr("Could not save the prompts: {error}") == "无法保存提示词：{error}"
 
 
 def test_the_window_speaks_japanese(window):

@@ -3,18 +3,44 @@
 Wording that used to be a constant of the extractor lives here instead, so the
 reader can rewrite it from the window. A prompt shipped with the program is a
 constant of this module and cannot be edited, so its wording keeps improving
-with the version; a prompt the reader adds is kept in one file beside the kits
-and may be edited, renamed or removed freely.
+with the version; a prompt the reader adds is kept in the shared data file
+beside the kits and may be edited, renamed or removed freely.
 """
 
 from __future__ import annotations
 
-import json
+import sqlite3
 from collections.abc import Iterable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
-FILE_VERSION = 1
+from ..store import Store, StoreError
+
+TABLE = "prompt"
+CONFIG_TABLE = "config"
+ACTIVE_KEY = "prompt_active"
+
+_SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS {TABLE} (
+    name TEXT PRIMARY KEY,
+    instructions TEXT NOT NULL
+)
+"""
+
+# A place for the one-off choices that belong to no row. The active prompt is
+# a name rather than a reference, because it may name a built-in prompt, which
+# is a constant of this module and has no row here.
+_CONFIG_SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS {CONFIG_TABLE} (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+)
+"""
+
+_UPSERT_ACTIVE = (
+    f"INSERT INTO {CONFIG_TABLE} (key, value) VALUES (?, ?)"
+    " ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+)
 
 
 @dataclass(frozen=True)
@@ -57,22 +83,29 @@ def is_builtin(prompt: Prompt) -> bool:
 
 
 class PromptStore:
-    """The built-in prompts plus the ones on disk, and the one in use.
+    """The built-in prompts plus the ones in the table, and the one in use.
 
-    Reading never fails: a missing or unreadable file simply means the reader
-    has added nothing, so the built-in prompts alone are offered. Writing does
-    raise, because a write that did not happen is worth telling the reader
-    about. Only the reader's own prompts travel in the file; the built-in ones
-    are constants and never appear there.
+    Opening never fails: a missing or unreadable file simply means the reader
+    has added nothing, so the built-in prompts alone are offered and ``error``
+    says why. Writing does raise, because a write that did not happen is worth
+    telling the reader about. Only the reader's own prompts travel in the
+    table; the built-in ones are constants and never appear there.
     """
 
-    def __init__(self, path: Path) -> None:
-        self._path = path
-        self._own, self._active = _read(path)
+    def __init__(self, store: Store) -> None:
+        self._store = store
+        self._own: list[Prompt] = []
+        self._active = BUILTIN_PROMPTS[0].name
+        self._load()
 
     @property
     def path(self) -> Path:
-        return self._path
+        return self._store.path
+
+    @property
+    def error(self) -> str:
+        """Why the data file could not be opened, empty when it did."""
+        return self._store.error
 
     @property
     def prompts(self) -> tuple[Prompt, ...]:
@@ -92,38 +125,63 @@ class PromptStore:
             return self.active
         if all(prompt.name != name for prompt in self.prompts):
             return self.active
-        self._write(self._own, name)
+        self._remember(name)
         self._active = name
         return self.active
 
     def replace_all(self, prompts: Sequence[Prompt]) -> Prompt:
-        """Adopt an edited list; the file is untouched when the list is wrong.
+        """Adopt an edited list; the table is untouched when the list is wrong.
 
         The active prompt is left alone unless the edit removed it, in which
         case the first prompt takes over: the list is never empty, since the
-        built-in ones cannot be removed.
+        built-in ones cannot be removed. The rows and the choice go in one
+        transaction, so the choice never names a row that is not there.
         """
         checked = validate(prompts)
         merged = (*BUILTIN_PROMPTS, *checked)
         names = [prompt.name for prompt in merged]
         active = self._active if self._active in names else names[0]
-        self._write(checked, active)
+        self._replace(checked, active)
         self._own, self._active = checked, active
         return self.active
 
-    def _write(self, prompts: Sequence[Prompt], active: str) -> None:
-        payload = {
-            "version": FILE_VERSION,
-            "active": active,
-            "prompts": [asdict(prompt) for prompt in prompts],
-        }
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        # Write beside the target first, so a crash cannot leave half a file.
-        temporary = self._path.with_name(self._path.name + ".tmp")
-        temporary.write_text(
-            json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
-        temporary.replace(self._path)
+    def _load(self) -> None:
+        """Read the reader's prompts and the choice, once, at start."""
+        connection = self._store.connection()
+        if connection is None:
+            return
+        try:
+            own = _rows(connection)
+            active = _active_name(connection, own)
+        except sqlite3.Error as exc:
+            self._store.mark(exc)
+            return
+        self._own, self._active = own, active
+
+    def _remember(self, name: str) -> None:
+        """Store one choice; the rows are left as they are."""
+        try:
+            connection = self._store.writable()
+            with connection:
+                _make_tables(connection)
+                connection.execute(_UPSERT_ACTIVE, (ACTIVE_KEY, name))
+        except (OSError, sqlite3.Error) as exc:
+            raise StoreError(self._store.reason(exc)) from exc
+
+    def _replace(self, prompts: Sequence[Prompt], active: str) -> None:
+        """Replace every row and the choice in one transaction."""
+        rows = [(prompt.name, prompt.instructions) for prompt in prompts]
+        try:
+            connection = self._store.writable()
+            with connection:
+                _make_tables(connection)
+                connection.execute(f"DELETE FROM {TABLE}")
+                connection.executemany(
+                    f"INSERT INTO {TABLE} (name, instructions) VALUES (?, ?)", rows
+                )
+                connection.execute(_UPSERT_ACTIVE, (ACTIVE_KEY, active))
+        except (OSError, sqlite3.Error) as exc:
+            raise StoreError(self._store.reason(exc)) from exc
 
 
 def prompts_from_entries(entries: Iterable[object]) -> list[Prompt]:
@@ -149,32 +207,48 @@ def validate(prompts: Sequence[Prompt]) -> list[Prompt]:
     return checked
 
 
-def _read(path: Path) -> tuple[list[Prompt], str]:
-    """Load the reader's prompts, falling back to the built-in ones alone."""
-    default = BUILTIN_PROMPTS[0].name
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return [], default
-    if not isinstance(raw, dict):
-        return [], default
+def _make_tables(connection: sqlite3.Connection) -> None:
+    """Create the tables this store needs, if this is the first write."""
+    connection.execute(_SCHEMA)
+    connection.execute(_CONFIG_SCHEMA)
 
-    own = [prompt for prompt in map(_prompt_from_file, raw.get("prompts") or []) if prompt]
+
+def _has_table(connection: sqlite3.Connection, name: str) -> bool:
+    found = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
+    ).fetchone()
+    return found is not None
+
+
+def _rows(connection: sqlite3.Connection) -> list[Prompt]:
+    """The reader's prompts in the order they were saved; no table holds none."""
+    if not _has_table(connection, TABLE):
+        return []
+    rows = connection.execute(f"SELECT name, instructions FROM {TABLE} ORDER BY rowid").fetchall()
+    return [prompt for row in rows if (prompt := _prompt_from_row(row)) is not None]
+
+
+def _active_name(connection: sqlite3.Connection, own: Sequence[Prompt]) -> str:
+    """The stored choice, or the first prompt when there is none to honour."""
     names = [prompt.name for prompt in (*BUILTIN_PROMPTS, *own)]
-    active = raw.get("active")
-    return own, active if isinstance(active, str) and active in names else names[0]
+    if not _has_table(connection, CONFIG_TABLE):
+        return names[0]
+    row = connection.execute(
+        f"SELECT value FROM {CONFIG_TABLE} WHERE key = ?", (ACTIVE_KEY,)
+    ).fetchone()
+    value = row[0] if row else None
+    return value if isinstance(value, str) and value in names else names[0]
 
 
-def _prompt_from_file(item: object) -> Prompt | None:
-    """Turn one saved entry into a Prompt, dropping it when it is unusable.
+def _prompt_from_row(row: Sequence[object]) -> Prompt | None:
+    """Turn one saved row into a Prompt, dropping it when it is unusable.
 
     A row carrying no name, no instructions, or a name the built-in prompts
     already take would only duplicate one of them, so it is dropped.
     """
-    if not isinstance(item, dict):
+    if len(row) != 2:
         return None
-    name = _text(item.get("name"))
-    instructions = _text(item.get("instructions"))
+    name, instructions = (_text(value) for value in row)
     if not name or not instructions or name.casefold() in BUILTIN_NAMES:
         return None
     return Prompt(name=name, instructions=instructions)

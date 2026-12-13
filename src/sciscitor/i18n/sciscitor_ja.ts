@@ -4,71 +4,71 @@
 <context>
     <name>Backend</name>
     <message>
-        <location filename="../app.py" line="354"/>
+        <location filename="../app.py" line="355"/>
         <source>Working… {seconds:.1f}s</source>
         <translation>処理中… {seconds:.1f} 秒</translation>
     </message>
     <message>
-        <location filename="../app.py" line="440"/>
-        <location filename="../app.py" line="453"/>
+        <location filename="../app.py" line="441"/>
+        <location filename="../app.py" line="454"/>
         <source>Could not save the kits file: {error}</source>
         <translation>キットのファイルを保存できませんでした: {error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="468"/>
-        <location filename="../app.py" line="484"/>
-        <source>Could not save the prompts file: {error}</source>
-        <translation>プロンプトのファイルを保存できませんでした: {error}</translation>
+        <location filename="../app.py" line="469"/>
+        <location filename="../app.py" line="485"/>
+        <source>Could not save the prompts: {error}</source>
+        <translation>プロンプトを保存できませんでした: {error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="516"/>
+        <location filename="../app.py" line="517"/>
         <source>The text is about {needed:,} tokens, and {kit} allows {budget:,} of its {window:,}-token context window. Shorten the text, or pick a kit with a larger window.</source>
         <translation>このテキストは約 {needed:,} トークンありますが、{kit} で使えるのは {window:,} トークンの文脈ウィンドウのうち {budget:,} トークンです。テキストを短くするか、より大きなウィンドウのキットを選んでください。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="557"/>
+        <location filename="../app.py" line="558"/>
         <source>There is nothing to save.</source>
         <translation>保存するものはありません。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="560"/>
+        <location filename="../app.py" line="561"/>
         <source>Name the topic before saving.</source>
         <translation>保存する前にトピックを入力してください。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="567"/>
-        <location filename="../app.py" line="575"/>
+        <location filename="../app.py" line="568"/>
+        <location filename="../app.py" line="576"/>
         <source>Could not save to the library: {error}</source>
         <translation>ナレッジベースに保存できませんでした: {error}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="584"/>
+        <location filename="../app.py" line="585"/>
         <source>Saved %n point(s).</source>
         <translation>
             <numerusform>%n 個の知識ポイントを保存しました。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="586"/>
+        <location filename="../app.py" line="587"/>
         <source>Skipped %n already stored.</source>
         <translation>
             <numerusform>%n 個は既に保存済みのため飛ばしました。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="760"/>
+        <location filename="../app.py" line="761"/>
         <source>Extraction stopped.</source>
         <translation>抽出を停止しました。</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="769"/>
+        <location filename="../app.py" line="770"/>
         <source>%n point(s) ready to save.</source>
         <translation>
             <numerusform>保存待ちの知識ポイントが %n 個あります。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="773"/>
+        <location filename="../app.py" line="774"/>
         <source>The model found no knowledge points.</source>
         <translation>モデルは知識ポイントを見つけられませんでした。</translation>
     </message>
@@ -129,8 +129,8 @@
     <name>ExtractPage</name>
     <message>
         <location filename="../qml/ExtractPage.qml" line="54"/>
-        <source>The knowledge library could not be opened: %1</source>
-        <translation>ナレッジベースを開けませんでした: %1</translation>
+        <source>The data file could not be opened: %1</source>
+        <translation>データファイルを開けませんでした: %1</translation>
     </message>
     <message>
         <location filename="../qml/ExtractPage.qml" line="65"/>
@@ -326,52 +326,52 @@
 <context>
     <name>PromptSettings</name>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="132"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="135"/>
         <source>%1 (built-in)</source>
         <translation>%1（組み込み）</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="143"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="146"/>
         <source>Add</source>
         <translation>追加</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="149"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="152"/>
         <source>Duplicate</source>
         <translation>複製</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="156"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="159"/>
         <source>Remove</source>
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="179"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="182"/>
         <source>Name</source>
         <translation>名前</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="186"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="189"/>
         <source>Name of this prompt</source>
         <translation>このプロンプトの名前</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="192"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="195"/>
         <source>Instructions</source>
         <translation>指示</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="202"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="205"/>
         <source>What the model should do with the pasted text</source>
         <translation>貼り付けたテキストをモデルがどう扱うか</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="209"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="212"/>
         <source>This prompt came with the program, so it cannot be changed and is updated with each version.</source>
         <translation>このプロンプトはプログラムに付属するもので、変更はできず、バージョンごとに更新されます。</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="212"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="215"/>
         <source>Use Duplicate to start your own copy.</source>
         <translation>「複製」で自分のコピーを作れます。</translation>
     </message>
@@ -380,8 +380,8 @@
     <name>ReviewPage</name>
     <message>
         <location filename="../qml/ReviewPage.qml" line="45"/>
-        <source>The knowledge library could not be opened: %1</source>
-        <translation>ナレッジベースを開けませんでした: %1</translation>
+        <source>The data file could not be opened: %1</source>
+        <translation>データファイルを開けませんでした: %1</translation>
     </message>
     <message>
         <location filename="../qml/ReviewPage.qml" line="54"/>

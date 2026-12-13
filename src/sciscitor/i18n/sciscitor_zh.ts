@@ -4,71 +4,71 @@
 <context>
     <name>Backend</name>
     <message>
-        <location filename="../app.py" line="354"/>
+        <location filename="../app.py" line="355"/>
         <source>Working… {seconds:.1f}s</source>
         <translation>处理中… {seconds:.1f} 秒</translation>
     </message>
     <message>
-        <location filename="../app.py" line="440"/>
-        <location filename="../app.py" line="453"/>
+        <location filename="../app.py" line="441"/>
+        <location filename="../app.py" line="454"/>
         <source>Could not save the kits file: {error}</source>
         <translation>无法保存套件文件：{error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="468"/>
-        <location filename="../app.py" line="484"/>
-        <source>Could not save the prompts file: {error}</source>
-        <translation>无法保存提示词文件：{error}</translation>
+        <location filename="../app.py" line="469"/>
+        <location filename="../app.py" line="485"/>
+        <source>Could not save the prompts: {error}</source>
+        <translation>无法保存提示词：{error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="516"/>
+        <location filename="../app.py" line="517"/>
         <source>The text is about {needed:,} tokens, and {kit} allows {budget:,} of its {window:,}-token context window. Shorten the text, or pick a kit with a larger window.</source>
         <translation>这段文本约 {needed:,} 个 token，而 {kit} 只能使用它 {window:,} token 上下文窗口中的 {budget:,} 个。请缩短文本，或选择窗口更大的套件。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="557"/>
+        <location filename="../app.py" line="558"/>
         <source>There is nothing to save.</source>
         <translation>没有可保存的内容。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="560"/>
+        <location filename="../app.py" line="561"/>
         <source>Name the topic before saving.</source>
         <translation>保存前请先填写主题。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="567"/>
-        <location filename="../app.py" line="575"/>
+        <location filename="../app.py" line="568"/>
+        <location filename="../app.py" line="576"/>
         <source>Could not save to the library: {error}</source>
         <translation>无法保存到知识库：{error}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="584"/>
+        <location filename="../app.py" line="585"/>
         <source>Saved %n point(s).</source>
         <translation>
             <numerusform>已保存 %n 个知识点。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="586"/>
+        <location filename="../app.py" line="587"/>
         <source>Skipped %n already stored.</source>
         <translation>
             <numerusform>跳过 %n 个已存在的。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="760"/>
+        <location filename="../app.py" line="761"/>
         <source>Extraction stopped.</source>
         <translation>抽取已停止。</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="769"/>
+        <location filename="../app.py" line="770"/>
         <source>%n point(s) ready to save.</source>
         <translation>
             <numerusform>%n 个知识点待保存。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="773"/>
+        <location filename="../app.py" line="774"/>
         <source>The model found no knowledge points.</source>
         <translation>模型没有找出知识点。</translation>
     </message>
@@ -129,8 +129,8 @@
     <name>ExtractPage</name>
     <message>
         <location filename="../qml/ExtractPage.qml" line="54"/>
-        <source>The knowledge library could not be opened: %1</source>
-        <translation>知识库打不开：%1</translation>
+        <source>The data file could not be opened: %1</source>
+        <translation>数据文件打不开：%1</translation>
     </message>
     <message>
         <location filename="../qml/ExtractPage.qml" line="65"/>
@@ -326,52 +326,52 @@
 <context>
     <name>PromptSettings</name>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="132"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="135"/>
         <source>%1 (built-in)</source>
         <translation>%1（内置）</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="143"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="146"/>
         <source>Add</source>
         <translation>新增</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="149"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="152"/>
         <source>Duplicate</source>
         <translation>复制</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="156"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="159"/>
         <source>Remove</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="179"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="182"/>
         <source>Name</source>
         <translation>名称</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="186"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="189"/>
         <source>Name of this prompt</source>
         <translation>这个提示词的名称</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="192"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="195"/>
         <source>Instructions</source>
         <translation>指令</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="202"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="205"/>
         <source>What the model should do with the pasted text</source>
         <translation>模型该怎么处理粘贴进来的文本</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="209"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="212"/>
         <source>This prompt came with the program, so it cannot be changed and is updated with each version.</source>
         <translation>这个提示词是程序自带的，不能修改，并会随版本更新。</translation>
     </message>
     <message>
-        <location filename="../qml/settings/PromptSettings.qml" line="212"/>
+        <location filename="../qml/settings/PromptSettings.qml" line="215"/>
         <source>Use Duplicate to start your own copy.</source>
         <translation>用「复制」创建一份自己的副本。</translation>
     </message>
@@ -380,8 +380,8 @@
     <name>ReviewPage</name>
     <message>
         <location filename="../qml/ReviewPage.qml" line="45"/>
-        <source>The knowledge library could not be opened: %1</source>
-        <translation>知识库打不开：%1</translation>
+        <source>The data file could not be opened: %1</source>
+        <translation>数据文件打不开：%1</translation>
     </message>
     <message>
         <location filename="../qml/ReviewPage.qml" line="54"/>

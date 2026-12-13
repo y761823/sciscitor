@@ -46,12 +46,12 @@ Item {
         anchors.fill: parent
         spacing: 8
 
-        // The library is opened once, at start: when it could not be, every
+        // The data file is opened once, at start: when it could not be, every
         // save from this page is refused, so the reason stands above them.
         Label {
             Layout.fillWidth: true
-            visible: backend.libraryError.length > 0
-            text: qsTr("The knowledge library could not be opened: %1").arg(backend.libraryError)
+            visible: backend.dataError.length > 0
+            text: qsTr("The data file could not be opened: %1").arg(backend.dataError)
             color: "#b3261e"
             font.pixelSize: 12
             wrapMode: Text.Wrap

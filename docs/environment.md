@@ -71,16 +71,16 @@ uv sync
 
 | 内容 | 来源 | 说明 |
 | --- | --- | --- |
-| 内置 prompt | 程序代码 | 目前一条 `Knowledge points`，只读、不随编辑改变，随版本更新；不会写入 prompts.json |
-| 自定义 prompt | `prompts.json` | 在配置界面 `Prompts` 页新建或复制而来，可改名、改文、删除，全部删光也不影响内置项 |
+| 内置 prompt | 程序代码 | 目前一条 `Knowledge points`，只读、不随编辑改变，随版本更新；不会写入数据库 |
+| 自定义 prompt | `data.db` 的 `prompt` 表 | 在配置界面 `Prompts` 页新建或复制而来，可改名、改文、删除，全部删光也不影响内置项 |
 
-自定义 prompt 存在与 kit 同目录的另一个文件里：
+自定义 prompt 与知识点存在同一个数据文件里（与 kit 同目录）：
 
 ```text
-%LOCALAPPDATA%\Sciscitor\prompts.json
+%LOCALAPPDATA%\Sciscitor\data.db
 ```
 
-结构为 `{version, active, prompts[]}`，写入先写临时文件再替换；文件缺失、损坏或某行缺名称/缺指令时，该行被忽略，只剩内置项可用。名称在全部 prompt 内唯一（大小写不敏感），因此复制内置项会得到 `Knowledge points 2` 这样的名字；指令留空会在点 OK 时报错。
+`prompt` 表只有 `name`（主键）与 `instructions` 两列，顺序按写入先后；当前选用哪条 prompt 记在 `config` 表的一行 `prompt_active` 里，它不是外键——选中的可能是内置 prompt，而内置项在表里没有行。写列表与写选点在同一条事务里，所以选中的名字不会指向一个已被删掉的 prompt。表缺失、文件损坏或某行缺名称/缺指令时，该行被忽略，只剩内置项可用。名称在全部 prompt 内唯一（大小写不敏感），因此复制内置项会得到 `Knowledge points 2` 这样的名字；指令留空会在点 OK 时报错。
 
 配置界面 `Prompts` 页的 `OK` 只保存列表，**不改变**当前使用的 prompt；切换只在 `Extract` 页的下拉框里发生，或由「当前项被删除」触发——此时回落到列表第一条，也就是内置项。`Extract` 页的 `Edit…` 打开配置界面并停在当前生效项；从菜单 `Settings` → `Settings…` 进来则停在 `Kits` 页，点左侧 `Prompts` 时选中第一条。
 
