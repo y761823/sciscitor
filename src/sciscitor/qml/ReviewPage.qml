@@ -37,9 +37,20 @@ Item {
                 width: Math.min(parent.width, 420)
                 spacing: 12
 
+                // A library that could not be opened holds nothing, but it is
+                // not empty: the reason stands in place of the invitation.
                 Label {
                     Layout.fillWidth: true
-                    visible: !backend.reviewReady
+                    visible: backend.libraryError.length > 0
+                    text: qsTr("The knowledge library could not be opened: %1").arg(backend.libraryError)
+                    color: "#b3261e"
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: !backend.reviewReady && backend.libraryError.length === 0
                     text: qsTr("The library is empty. Save a few points on the Extract page first.")
                     color: page.mutedColor
                     horizontalAlignment: Text.AlignHCenter

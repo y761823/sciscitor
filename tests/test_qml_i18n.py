@@ -41,7 +41,7 @@ def window(tmp_path_factory):
     backend = Backend(
         KitStore(base / "kits.json"),
         PromptStore(base / "prompts.json"),
-        Library(base / "knowledge.json"),
+        Library(base / "data.db"),
     )
     engine = QQmlApplicationEngine()
     # An empty cache, so the translations have to come from the sources.
@@ -109,6 +109,7 @@ def test_the_window_speaks_chinese(window):
     assert "Settings" not in shown
     # The notices the backend writes are translated in the same change.
     assert backend.tr("Extraction stopped.") == "抽取已停止。"
+    assert backend.tr("Could not save to the library: {error}") == "无法保存到知识库：{error}"
 
 
 def test_the_window_speaks_japanese(window):

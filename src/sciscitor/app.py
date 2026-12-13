@@ -28,7 +28,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 
 from .i18n import CHOICES, FOLLOW_SYSTEM, QT_LOCALES, SOURCE_LANGUAGE, resolve_language
 from .i18n.build import translation_file
-from .library import Draft, Library, Point
+from .library import Draft, Library, LibraryError, Point
 from .llm import client, knowledge
 from .llm.conversation import ASSISTANT, ERROR, USER, Conversation
 from .llm.kits import Kit, KitStore, kits_from_entries
@@ -373,13 +373,23 @@ class Backend(QAbstractListModel):
 
     @Property(int, notify=extractChanged)
     def libraryCount(self) -> int:
-        """How many points the file holds, so a save is seen to have happened."""
-        return len(self._library.points)
+        """How many points are stored, so a save is seen to have happened."""
+        return self._library.count()
+
+    @Property(str, constant=True)
+    def libraryError(self) -> str:
+        """Why the library could not be opened, empty when it did.
+
+        An unreadable database leaves the library empty for the whole session,
+        so this never changes from one value to another: the pages read it once
+        and a start is what retries.
+        """
+        return self._library.error
 
     @Property(bool, notify=reviewChanged)
     def reviewReady(self) -> bool:
         """Whether the library holds a point to start from."""
-        return bool(self._library.points)
+        return self._library.count() > 0
 
     @Property(bool, notify=reviewChanged)
     def reviewStarted(self) -> bool:
@@ -549,11 +559,20 @@ class Backend(QAbstractListModel):
         if not title:
             self._set_extract_notice(self.tr("Name the topic before saving."), failed=True)
             return
+        # A library that could not be opened says so here as well, rather than
+        # only in the pages, so the points stay in sight while it is read.
+        reason = self._library.error
+        if reason:
+            self._set_extract_notice(
+                self.tr("Could not save to the library: {error}").format(error=reason),
+                failed=True,
+            )
+            return
         try:
             added, skipped = self._library.add(self._drafts, title)
-        except OSError as exc:
+        except LibraryError as exc:
             self._set_extract_notice(
-                self.tr("Could not write the library file: {error}").format(error=exc),
+                self.tr("Could not save to the library: {error}").format(error=exc),
                 failed=True,
             )
             return
@@ -802,10 +821,10 @@ def prompts_path() -> Path:
     return Path(base, "prompts.json")
 
 
-def library_path() -> Path:
-    """Where the knowledge points live; one file until a real store replaces it."""
+def data_path() -> Path:
+    """Where the knowledge points live, beside the kits and the prompts."""
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
-    return Path(base, "knowledge.json")
+    return Path(base, "data.db")
 
 
 def settings_path() -> Path:
@@ -818,7 +837,8 @@ def main() -> int:
     app = QGuiApplication(sys.argv)
     app.setApplicationName("Sciscitor")
 
-    backend = Backend(KitStore(kits_path()), PromptStore(prompts_path()), Library(library_path()))
+    library = Library(data_path())
+    backend = Backend(KitStore(kits_path()), PromptStore(prompts_path()), library)
     engine = QQmlApplicationEngine()
     # The language is installed before anything loads, so no frame is drawn in
     # a language the reader did not ask for. The engine connects to the language
@@ -836,6 +856,9 @@ def main() -> int:
     loop = qasync.QEventLoop(app)
     asyncio.set_event_loop(loop)
     app.aboutToQuit.connect(loop.stop)
+    # The database is closed on the way out, so nothing is left holding the
+    # file open after the window goes.
+    app.aboutToQuit.connect(library.close)
     with loop:
         loop.run_forever()
 

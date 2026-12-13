@@ -4,70 +4,71 @@
 <context>
     <name>Backend</name>
     <message>
-        <location filename="../app.py" line="357"/>
+        <location filename="../app.py" line="354"/>
         <source>Working… {seconds:.1f}s</source>
         <translation>处理中… {seconds:.1f} 秒</translation>
     </message>
     <message>
-        <location filename="../app.py" line="433"/>
-        <location filename="../app.py" line="446"/>
+        <location filename="../app.py" line="440"/>
+        <location filename="../app.py" line="453"/>
         <source>Could not save the kits file: {error}</source>
         <translation>无法保存套件文件：{error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="461"/>
-        <location filename="../app.py" line="477"/>
+        <location filename="../app.py" line="468"/>
+        <location filename="../app.py" line="484"/>
         <source>Could not save the prompts file: {error}</source>
         <translation>无法保存提示词文件：{error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="509"/>
+        <location filename="../app.py" line="516"/>
         <source>The text is about {needed:,} tokens, and {kit} allows {budget:,} of its {window:,}-token context window. Shorten the text, or pick a kit with a larger window.</source>
         <translation>这段文本约 {needed:,} 个 token，而 {kit} 只能使用它 {window:,} token 上下文窗口中的 {budget:,} 个。请缩短文本，或选择窗口更大的套件。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="550"/>
+        <location filename="../app.py" line="557"/>
         <source>There is nothing to save.</source>
         <translation>没有可保存的内容。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="553"/>
+        <location filename="../app.py" line="560"/>
         <source>Name the topic before saving.</source>
         <translation>保存前请先填写主题。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="559"/>
-        <source>Could not write the library file: {error}</source>
-        <translation>无法写入知识库文件：{error}</translation>
+        <location filename="../app.py" line="567"/>
+        <location filename="../app.py" line="575"/>
+        <source>Could not save to the library: {error}</source>
+        <translation>无法保存到知识库：{error}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="568"/>
+        <location filename="../app.py" line="584"/>
         <source>Saved %n point(s).</source>
         <translation>
             <numerusform>已保存 %n 个知识点。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="570"/>
+        <location filename="../app.py" line="586"/>
         <source>Skipped %n already stored.</source>
         <translation>
             <numerusform>跳过 %n 个已存在的。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="744"/>
+        <location filename="../app.py" line="760"/>
         <source>Extraction stopped.</source>
         <translation>抽取已停止。</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="753"/>
+        <location filename="../app.py" line="769"/>
         <source>%n point(s) ready to save.</source>
         <translation>
             <numerusform>%n 个知识点待保存。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="757"/>
+        <location filename="../app.py" line="773"/>
         <source>The model found no knowledge points.</source>
         <translation>模型没有找出知识点。</translation>
     </message>
@@ -76,7 +77,7 @@
     <name>ChatPage</name>
     <message>
         <location filename="../qml/ChatPage.qml" line="42"/>
-        <location filename="../qml/ChatPage.qml" line="140"/>
+        <location filename="../qml/ChatPage.qml" line="144"/>
         <source>New chat</source>
         <translation>新对话</translation>
     </message>
@@ -101,7 +102,7 @@
         <translation>发送</translation>
     </message>
     <message>
-        <location filename="../qml/ChatPage.qml" line="144"/>
+        <location filename="../qml/ChatPage.qml" line="148"/>
         <source>Discard this conversation?</source>
         <translation>要丢弃这段对话吗？</translation>
     </message>
@@ -128,66 +129,71 @@
     <name>ExtractPage</name>
     <message>
         <location filename="../qml/ExtractPage.qml" line="54"/>
+        <source>The knowledge library could not be opened: %1</source>
+        <translation>知识库打不开：%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="65"/>
         <source>Prompt</source>
         <translation>提示词</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="72"/>
+        <location filename="../qml/ExtractPage.qml" line="83"/>
         <source>Edit…</source>
         <translation>编辑…</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="99"/>
+        <location filename="../qml/ExtractPage.qml" line="110"/>
         <source>Topic</source>
         <translation>主题</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="105"/>
+        <location filename="../qml/ExtractPage.qml" line="116"/>
         <source>What this text is about</source>
         <translation>这段文本讲的是什么</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="127"/>
+        <location filename="../qml/ExtractPage.qml" line="138"/>
         <source>Paste the text to split into knowledge points</source>
         <translation>粘贴要拆成知识点的文本</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="133"/>
+        <location filename="../qml/ExtractPage.qml" line="144"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="133"/>
+        <location filename="../qml/ExtractPage.qml" line="144"/>
         <source>Extract</source>
         <translation>抽取</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="151"/>
+        <location filename="../qml/ExtractPage.qml" line="162"/>
         <source>Points</source>
         <translation>知识点</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="157"/>
+        <location filename="../qml/ExtractPage.qml" line="168"/>
         <source>%1 to save</source>
         <translation>%1 个待保存</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="159"/>
+        <location filename="../qml/ExtractPage.qml" line="170"/>
         <source>%1 in the library</source>
         <translation>知识库共 %1 个</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="227"/>
+        <location filename="../qml/ExtractPage.qml" line="238"/>
         <source>Drop</source>
         <translation>丢弃</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="238"/>
+        <location filename="../qml/ExtractPage.qml" line="249"/>
         <source>Nothing yet. Paste a passage on the left and press Extract.</source>
         <translation>暂无内容。在左侧粘贴一段文本，然后点「抽取」。</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="255"/>
+        <location filename="../qml/ExtractPage.qml" line="266"/>
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -373,32 +379,37 @@
 <context>
     <name>ReviewPage</name>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="43"/>
+        <location filename="../qml/ReviewPage.qml" line="45"/>
+        <source>The knowledge library could not be opened: %1</source>
+        <translation>知识库打不开：%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="54"/>
         <source>The library is empty. Save a few points on the Extract page first.</source>
         <translation>知识库还是空的。先到「抽取」页保存几个知识点。</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="51"/>
+        <location filename="../qml/ReviewPage.qml" line="62"/>
         <source>Start</source>
         <translation>开始</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="89"/>
+        <location filename="../qml/ReviewPage.qml" line="100"/>
         <source>Show answer</source>
         <translation>显示答案</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="121"/>
+        <location filename="../qml/ReviewPage.qml" line="132"/>
         <source>Remember</source>
         <translation>记得</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="128"/>
+        <location filename="../qml/ReviewPage.qml" line="139"/>
         <source>Unsure</source>
         <translation>模糊</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="135"/>
+        <location filename="../qml/ReviewPage.qml" line="146"/>
         <source>Forgot</source>
         <translation>忘了</translation>
     </message>

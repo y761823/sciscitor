@@ -35,7 +35,7 @@ SCRIPT = textwrap.dedent(
     backend = Backend(
         KitStore(base / "kits.json"),
         PromptStore(base / "prompts.json"),
-        Library(base / "knowledge.json"),
+        Library(base / "data.db"),
     )
     engine = QQmlApplicationEngine()
     language = Language(app, SettingsStore(base / "settings.ini"), cache=base / "i18n")

@@ -4,70 +4,71 @@
 <context>
     <name>Backend</name>
     <message>
-        <location filename="../app.py" line="357"/>
+        <location filename="../app.py" line="354"/>
         <source>Working… {seconds:.1f}s</source>
         <translation>処理中… {seconds:.1f} 秒</translation>
     </message>
     <message>
-        <location filename="../app.py" line="433"/>
-        <location filename="../app.py" line="446"/>
+        <location filename="../app.py" line="440"/>
+        <location filename="../app.py" line="453"/>
         <source>Could not save the kits file: {error}</source>
         <translation>キットのファイルを保存できませんでした: {error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="461"/>
-        <location filename="../app.py" line="477"/>
+        <location filename="../app.py" line="468"/>
+        <location filename="../app.py" line="484"/>
         <source>Could not save the prompts file: {error}</source>
         <translation>プロンプトのファイルを保存できませんでした: {error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="509"/>
+        <location filename="../app.py" line="516"/>
         <source>The text is about {needed:,} tokens, and {kit} allows {budget:,} of its {window:,}-token context window. Shorten the text, or pick a kit with a larger window.</source>
         <translation>このテキストは約 {needed:,} トークンありますが、{kit} で使えるのは {window:,} トークンの文脈ウィンドウのうち {budget:,} トークンです。テキストを短くするか、より大きなウィンドウのキットを選んでください。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="550"/>
+        <location filename="../app.py" line="557"/>
         <source>There is nothing to save.</source>
         <translation>保存するものはありません。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="553"/>
+        <location filename="../app.py" line="560"/>
         <source>Name the topic before saving.</source>
         <translation>保存する前にトピックを入力してください。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="559"/>
-        <source>Could not write the library file: {error}</source>
-        <translation>ナレッジベースのファイルに書き込めませんでした: {error}</translation>
+        <location filename="../app.py" line="567"/>
+        <location filename="../app.py" line="575"/>
+        <source>Could not save to the library: {error}</source>
+        <translation>ナレッジベースに保存できませんでした: {error}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="568"/>
+        <location filename="../app.py" line="584"/>
         <source>Saved %n point(s).</source>
         <translation>
             <numerusform>%n 個の知識ポイントを保存しました。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="570"/>
+        <location filename="../app.py" line="586"/>
         <source>Skipped %n already stored.</source>
         <translation>
             <numerusform>%n 個は既に保存済みのため飛ばしました。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="744"/>
+        <location filename="../app.py" line="760"/>
         <source>Extraction stopped.</source>
         <translation>抽出を停止しました。</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="753"/>
+        <location filename="../app.py" line="769"/>
         <source>%n point(s) ready to save.</source>
         <translation>
             <numerusform>保存待ちの知識ポイントが %n 個あります。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="757"/>
+        <location filename="../app.py" line="773"/>
         <source>The model found no knowledge points.</source>
         <translation>モデルは知識ポイントを見つけられませんでした。</translation>
     </message>
@@ -76,7 +77,7 @@
     <name>ChatPage</name>
     <message>
         <location filename="../qml/ChatPage.qml" line="42"/>
-        <location filename="../qml/ChatPage.qml" line="140"/>
+        <location filename="../qml/ChatPage.qml" line="144"/>
         <source>New chat</source>
         <translation>新しいチャット</translation>
     </message>
@@ -101,7 +102,7 @@
         <translation>送信</translation>
     </message>
     <message>
-        <location filename="../qml/ChatPage.qml" line="144"/>
+        <location filename="../qml/ChatPage.qml" line="148"/>
         <source>Discard this conversation?</source>
         <translation>この会話を破棄しますか？</translation>
     </message>
@@ -128,66 +129,71 @@
     <name>ExtractPage</name>
     <message>
         <location filename="../qml/ExtractPage.qml" line="54"/>
+        <source>The knowledge library could not be opened: %1</source>
+        <translation>ナレッジベースを開けませんでした: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ExtractPage.qml" line="65"/>
         <source>Prompt</source>
         <translation>プロンプト</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="72"/>
+        <location filename="../qml/ExtractPage.qml" line="83"/>
         <source>Edit…</source>
         <translation>編集…</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="99"/>
+        <location filename="../qml/ExtractPage.qml" line="110"/>
         <source>Topic</source>
         <translation>トピック</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="105"/>
+        <location filename="../qml/ExtractPage.qml" line="116"/>
         <source>What this text is about</source>
         <translation>このテキストの内容</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="127"/>
+        <location filename="../qml/ExtractPage.qml" line="138"/>
         <source>Paste the text to split into knowledge points</source>
         <translation>知識ポイントに分けるテキストを貼り付け</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="133"/>
+        <location filename="../qml/ExtractPage.qml" line="144"/>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="133"/>
+        <location filename="../qml/ExtractPage.qml" line="144"/>
         <source>Extract</source>
         <translation>抽出</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="151"/>
+        <location filename="../qml/ExtractPage.qml" line="162"/>
         <source>Points</source>
         <translation>知識ポイント</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="157"/>
+        <location filename="../qml/ExtractPage.qml" line="168"/>
         <source>%1 to save</source>
         <translation>保存待ち %1 件</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="159"/>
+        <location filename="../qml/ExtractPage.qml" line="170"/>
         <source>%1 in the library</source>
         <translation>ナレッジベースに %1 件</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="227"/>
+        <location filename="../qml/ExtractPage.qml" line="238"/>
         <source>Drop</source>
         <translation>捨てる</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="238"/>
+        <location filename="../qml/ExtractPage.qml" line="249"/>
         <source>Nothing yet. Paste a passage on the left and press Extract.</source>
         <translation>まだ何もありません。左に文章を貼り付けて「抽出」を押してください。</translation>
     </message>
     <message>
-        <location filename="../qml/ExtractPage.qml" line="255"/>
+        <location filename="../qml/ExtractPage.qml" line="266"/>
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -373,32 +379,37 @@
 <context>
     <name>ReviewPage</name>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="43"/>
+        <location filename="../qml/ReviewPage.qml" line="45"/>
+        <source>The knowledge library could not be opened: %1</source>
+        <translation>ナレッジベースを開けませんでした: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="54"/>
         <source>The library is empty. Save a few points on the Extract page first.</source>
         <translation>ナレッジベースは空です。まず「抽出」ページでいくつか知識ポイントを保存してください。</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="51"/>
+        <location filename="../qml/ReviewPage.qml" line="62"/>
         <source>Start</source>
         <translation>開始</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="89"/>
+        <location filename="../qml/ReviewPage.qml" line="100"/>
         <source>Show answer</source>
         <translation>答えを表示</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="121"/>
+        <location filename="../qml/ReviewPage.qml" line="132"/>
         <source>Remember</source>
         <translation>覚えた</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="128"/>
+        <location filename="../qml/ReviewPage.qml" line="139"/>
         <source>Unsure</source>
         <translation>あいまい</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="135"/>
+        <location filename="../qml/ReviewPage.qml" line="146"/>
         <source>Forgot</source>
         <translation>忘れた</translation>
     </message>
