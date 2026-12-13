@@ -4,71 +4,102 @@
 <context>
     <name>Backend</name>
     <message>
-        <location filename="../app.py" line="355"/>
+        <location filename="../app.py" line="374"/>
         <source>Working… {seconds:.1f}s</source>
         <translation>处理中… {seconds:.1f} 秒</translation>
     </message>
     <message>
-        <location filename="../app.py" line="441"/>
-        <location filename="../app.py" line="454"/>
+        <location filename="../app.py" line="456"/>
+        <source>Next in {gap}</source>
+        <translation>{gap}后再见</translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="499"/>
+        <location filename="../app.py" line="512"/>
         <source>Could not save the kits file: {error}</source>
         <translation>无法保存套件文件：{error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="469"/>
-        <location filename="../app.py" line="485"/>
+        <location filename="../app.py" line="527"/>
+        <location filename="../app.py" line="543"/>
         <source>Could not save the prompts: {error}</source>
         <translation>无法保存提示词：{error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="517"/>
+        <location filename="../app.py" line="575"/>
         <source>The text is about {needed:,} tokens, and {kit} allows {budget:,} of its {window:,}-token context window. Shorten the text, or pick a kit with a larger window.</source>
         <translation>这段文本约 {needed:,} 个 token，而 {kit} 只能使用它 {window:,} token 上下文窗口中的 {budget:,} 个。请缩短文本，或选择窗口更大的套件。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="558"/>
+        <location filename="../app.py" line="616"/>
         <source>There is nothing to save.</source>
         <translation>没有可保存的内容。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="561"/>
+        <location filename="../app.py" line="619"/>
         <source>Name the topic before saving.</source>
         <translation>保存前请先填写主题。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="568"/>
-        <location filename="../app.py" line="576"/>
+        <location filename="../app.py" line="626"/>
+        <location filename="../app.py" line="634"/>
         <source>Could not save to the library: {error}</source>
         <translation>无法保存到知识库：{error}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="585"/>
+        <location filename="../app.py" line="643"/>
         <source>Saved %n point(s).</source>
         <translation>
             <numerusform>已保存 %n 个知识点。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="587"/>
+        <location filename="../app.py" line="645"/>
         <source>Skipped %n already stored.</source>
         <translation>
             <numerusform>跳过 %n 个已存在的。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="761"/>
+        <location filename="../app.py" line="693"/>
+        <source>Could not save the rating: {error}</source>
+        <translation>无法保存评分：{error}</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../app.py" line="850"/>
+        <source>%n minute(s)</source>
+        <translation>
+            <numerusform>%n 分钟</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../app.py" line="852"/>
+        <source>%n hour(s)</source>
+        <translation>
+            <numerusform>%n 小时</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../app.py" line="853"/>
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n 天</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="881"/>
         <source>Extraction stopped.</source>
         <translation>抽取已停止。</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="770"/>
+        <location filename="../app.py" line="890"/>
         <source>%n point(s) ready to save.</source>
         <translation>
             <numerusform>%n 个知识点待保存。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="774"/>
+        <location filename="../app.py" line="894"/>
         <source>The model found no knowledge points.</source>
         <translation>模型没有找出知识点。</translation>
     </message>
@@ -379,37 +410,64 @@
 <context>
     <name>ReviewPage</name>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="45"/>
+        <location filename="../qml/ReviewPage.qml" line="48"/>
         <source>The data file could not be opened: %1</source>
         <translation>数据文件打不开：%1</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="54"/>
+        <location filename="../qml/ReviewPage.qml" line="57"/>
         <source>The library is empty. Save a few points on the Extract page first.</source>
         <translation>知识库还是空的。先到「抽取」页保存几个知识点。</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="62"/>
+        <location filename="../qml/ReviewPage.qml" line="69"/>
+        <source>Nothing is due right now.</source>
+        <translation>现在没有到期的知识点。</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/ReviewPage.qml" line="70"/>
+        <source>%n point(s) due</source>
+        <translation>
+            <numerusform>待复习 %n 个知识点</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="78"/>
         <source>Start</source>
         <translation>开始</translation>
     </message>
     <message>
         <location filename="../qml/ReviewPage.qml" line="100"/>
+        <source>Next point in %1</source>
+        <translation>下一张 %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="108"/>
+        <source>The next point is due in about %1.</source>
+        <translation>下一张约 %1后到期。</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="116"/>
+        <source>Take one now</source>
+        <translation>现在取一张</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="156"/>
         <source>Show answer</source>
         <translation>显示答案</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="132"/>
+        <location filename="../qml/ReviewPage.qml" line="187"/>
         <source>Remember</source>
         <translation>记得</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="139"/>
+        <location filename="../qml/ReviewPage.qml" line="194"/>
         <source>Unsure</source>
         <translation>模糊</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="146"/>
+        <location filename="../qml/ReviewPage.qml" line="201"/>
         <source>Forgot</source>
         <translation>忘了</translation>
     </message>

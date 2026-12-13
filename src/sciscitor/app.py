@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import qasync
@@ -34,11 +35,17 @@ from .llm.conversation import ASSISTANT, ERROR, USER, Conversation
 from .llm.kits import Kit, KitStore, kits_from_entries
 from .llm.prompts import PromptStore, is_builtin, prompts_from_entries
 from .llm.usage import FRAMING_TOKENS, AnswerStats, SessionStats, Usage, token_cost
-from .review import pick
+from .review import PATIENCE, choose, due_count, following, next_state, rating_of, soonest
+from .review_store import ReviewStore
 from .settings import SettingsStore
 from .store import Store, StoreError
 
 QML_FILE = Path(__file__).with_name("qml") / "Main.qml"
+
+
+def _now() -> datetime:
+    """The moment a due count or a rating is taken at."""
+    return datetime.now(UTC)
 
 
 class Language(QObject):
@@ -159,11 +166,13 @@ class Backend(QAbstractListModel):
         store: KitStore,
         prompt_store: PromptStore,
         library: Library,
+        review_store: ReviewStore,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
         self._store = store
         self._library = library
+        self._review = review_store
         self._kit = store.active
         self._prompt_store = prompt_store
         self._prompt = prompt_store.active
@@ -188,17 +197,27 @@ class Backend(QAbstractListModel):
         self._extract_notice = ""
         self._extract_failed = False
 
-        # The review page: the point on screen, whether its answer is open,
-        # and whether Start has been pressed. The ratings are not kept yet, so
-        # there is nothing here to remember about them.
+        # The review page: where every point stands on the ladder, the point
+        # on screen, whether its answer is open, and whether Start has been
+        # pressed. The gap the last rating produced is kept as a number of
+        # seconds, so its wording follows the language the window speaks now
+        # rather than the one it was rated in.
         self._review_point: Point | None = None
         self._review_started = False
         self._review_revealed = False
+        self._review_gap: float | None = None
+        self._review_notice = ""
 
         # Keeps the elapsed time ticking while the endpoint is still silent.
         self._ticker = QTimer(self)
         self._ticker.setInterval(200)
         self._ticker.timeout.connect(self._tick)
+
+        # Counts down to a point that is due soon, and checks on a distant one
+        # once a minute; it stops whenever the page has something to show.
+        self._review_ticker = QTimer(self)
+        self._review_ticker.setInterval(1000)
+        self._review_ticker.timeout.connect(self._review_tick)
 
     # --- model ---------------------------------------------------------
 
@@ -392,6 +411,11 @@ class Backend(QAbstractListModel):
         """Whether the library holds a point to start from."""
         return self._library.count() > 0
 
+    @Property(int, notify=reviewChanged)
+    def reviewDue(self) -> int:
+        """How many points are waiting; the page puts the words around it."""
+        return due_count(self._library.points, self._review.states, _now())
+
     @Property(bool, notify=reviewChanged)
     def reviewStarted(self) -> bool:
         """Whether Start was pressed; the page offers nothing before that."""
@@ -401,6 +425,40 @@ class Backend(QAbstractListModel):
     def reviewRevealed(self) -> bool:
         """Whether the answer stands under the question right now."""
         return self._review_revealed
+
+    @Property(bool, notify=reviewChanged)
+    def reviewWaiting(self) -> bool:
+        """Whether a round is running and nothing is due to be asked."""
+        return self._review_started and self._review_point is None
+
+    @Property(str, notify=reviewChanged)
+    def reviewCountdown(self) -> str:
+        """Seconds left to the next point, counting only when it is near."""
+        left = self._wait_left()
+        if left is None or left > PATIENCE:
+            return ""
+        seconds = max(round(left), 0)
+        return f"{seconds // 60:02d}:{seconds % 60:02d}"
+
+    @Property(str, notify=reviewChanged)
+    def reviewNextDue(self) -> str:
+        """How far off the next point is, when it is too far to count down."""
+        left = self._wait_left()
+        if left is None or left <= PATIENCE:
+            return ""
+        return self._gap_text(left)
+
+    @Property(str, notify=reviewChanged)
+    def reviewFeedback(self) -> str:
+        """What the last rating did to its point, empty before the first one."""
+        if self._review_gap is None:
+            return ""
+        return self.tr("Next in {gap}").format(gap=self._gap_text(self._review_gap))
+
+    @Property(str, notify=reviewChanged)
+    def reviewNotice(self) -> str:
+        """Why the last rating could not be kept, empty when it was."""
+        return self._review_notice
 
     @Property(str, notify=reviewChanged)
     def reviewQuestion(self) -> str:
@@ -586,19 +644,20 @@ class Backend(QAbstractListModel):
         if skipped:
             parts.append(self.tr("Skipped %n already stored.", "", skipped))
         self._set_extract_notice(" ".join(parts))
-        # A save may be the first point the review page has ever had.
-        self.reviewChanged.emit()
+        # A save may be the first point the review page has ever had, or one it
+        # is already waiting for: either way the page re-reads what is due.
+        if self.reviewWaiting:
+            self._show_review(self._due_point())
+        else:
+            self.reviewChanged.emit()
 
     @Slot()
     def startReview(self) -> None:
         """Put the first point on screen, under the page's own Start button."""
-        if self._review_started:
-            return
-        point = pick(self._library.points)
-        if point is None:
+        if self._review_started or not self.reviewReady:
             return
         self._review_started = True
-        self._show_review(point)
+        self._show_review(self._due_point())
 
     @Slot()
     def revealReview(self) -> None:
@@ -611,16 +670,46 @@ class Backend(QAbstractListModel):
         self._review_revealed = True
         self.reviewChanged.emit()
 
-    @Slot()
-    def rateReview(self) -> None:
-        """Move on to the next point; what the reader said is not kept yet.
+    @Slot(str)
+    def rateReview(self, rating: str) -> None:
+        """Keep what the reader said, then ask whatever the ladder offers next.
 
-        Remember, unsure and forgotten all do the same for now.
+        Remembering climbs one rung, being unsure steps back one and forgetting
+        starts again from the bottom, so the rating decides both how soon the
+        point returns and what the page asks after it. A rating that could not
+        be written leaves the point on screen rather than pretending to have
+        been kept.
         """
-        # TODO: keep the rating and let it decide when a point comes back.
-        if self._review_point is None:
+        point = self._review_point
+        chosen = rating_of(rating) if point is not None else None
+        if point is None or chosen is None:
             return
-        self._show_review(pick(self._library.points, self._review_point.id))
+        now = _now()
+        state = next_state(self._review.states.get(point.id), chosen, now)
+        try:
+            self._review.record(point.id, state)
+        except StoreError as exc:
+            self._review_gap = None
+            self._review_notice = self.tr("Could not save the rating: {error}").format(error=exc)
+            self.reviewChanged.emit()
+            return
+        self._review_notice = ""
+        self._review_gap = (state.due_at - now).total_seconds()
+        self._show_review(self._due_point(avoid=point.id))
+
+    @Slot()
+    def takeReviewNow(self) -> None:
+        """Ask the point nearest to due without waiting out the countdown.
+
+        The reader asked for it, so it comes forward early and is rated like
+        any other point: an early review is a review, not a peek.
+        """
+        if not self.reviewWaiting:
+            return
+        # Nothing was rated here, so the line about the last rating would only
+        # speak about a point that is no longer the one on screen.
+        self._review_gap = None
+        self._show_review(following(self._library.points, self._review.states))
 
     # --- internals -----------------------------------------------------
 
@@ -727,10 +816,60 @@ class Backend(QAbstractListModel):
         self.endRemoveRows()
 
     def _show_review(self, point: Point | None) -> None:
-        """Put a point on screen and fold its answer away again."""
+        """Put a point on screen, or wait for the next one to come due."""
         self._review_point = point
         self._review_revealed = False
+        self._update_review_ticker()
         self.reviewChanged.emit()
+
+    def _due_point(self, avoid: str | None = None) -> Point | None:
+        """What the ladder offers now, or None when nothing is due."""
+        return choose(self._library.points, self._review.states, _now(), avoid)
+
+    def _review_tick(self) -> None:
+        """Ask the point that has just come due, or move the countdown on."""
+        point = self._due_point()
+        if point is not None:
+            # Nobody rated a point here, so the line about the last rating
+            # would describe a point that is no longer on screen.
+            self._review_gap = None
+            self._show_review(point)
+            return
+        # The wait may have crossed from hours to minutes since the last beat;
+        # reset the interval so the countdown ticks in seconds once it is near.
+        self._update_review_ticker()
+        self.reviewChanged.emit()
+
+    def _wait_left(self) -> float | None:
+        """Seconds until the next point, None when the page is not waiting."""
+        if not self.reviewWaiting:
+            return None
+        upcoming = soonest(self._library.points, self._review.states)
+        if upcoming is None:
+            return None
+        return (upcoming - _now()).total_seconds()
+
+    def _update_review_ticker(self) -> None:
+        """Count down to a near point, and check on a distant one now and then.
+
+        A point six hours away is not something to count seconds to, but the
+        page must not go on saying "in about six hours" once it has passed
+        either, so the same timer keeps a slow beat until it comes close.
+        """
+        left = self._wait_left()
+        if left is None:
+            self._review_ticker.stop()
+            return
+        self._review_ticker.setInterval(1000 if left <= PATIENCE else 60_000)
+        self._review_ticker.start()
+
+    def _gap_text(self, seconds: float) -> str:
+        """One gap between two reviews, in the largest unit that stays whole."""
+        if seconds < 3_600:
+            return self.tr("%n minute(s)", "", max(round(seconds / 60), 1))
+        if seconds < 86_400:
+            return self.tr("%n hour(s)", "", round(seconds / 3_600))
+        return self.tr("%n day(s)", "", round(seconds / 86_400))
 
     def _adopt_kit(self) -> None:
         """Announce a new active kit: the switch, the model and the totals move."""
@@ -835,7 +974,8 @@ def main() -> int:
     database = Store(data_path())
     library = Library(database)
     prompts = PromptStore(database)
-    backend = Backend(KitStore(kits_path()), prompts, library)
+    reviews = ReviewStore(database)
+    backend = Backend(KitStore(kits_path()), prompts, library, reviews)
     engine = QQmlApplicationEngine()
     # The language is installed before anything loads, so no frame is drawn in
     # a language the reader did not ask for. The engine connects to the language

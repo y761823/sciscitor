@@ -29,7 +29,7 @@
              store ─ data.db 的唯一连接
              library / llm.prompts ─ 两类数据及其规则
              llm.client / knowledge / conversation / usage ─ 模型接入
-             review ─ 复习选点
+             review / review_store ─ 复习阶梯、选点与每点状态
              settings / llm.kits ─ 配置文件
                     │
  外部 ───────────────┴───────────────────────────────
@@ -53,7 +53,7 @@
 | 抽取指令 | 内置 prompt 是常量，读者自己的存表；当前选点存配置表 | `llm/prompts.py` |
 | 模型接入 | 流式回答与思考片段、结构化输出、token 计数与估算 | `llm/client.py`、`llm/knowledge.py`、`llm/usage.py` |
 | 会话 | 本轮对话的唯一事实来源，与 Qt 无关 | `llm/conversation.py` |
-| 复习 | 下一个问哪个点（唯一的规则，独立可测） | `review.py` |
+| 复习 | 间隔阶梯与评分规则（纯函数）；每个点站在哪一档、何时到期 | `review.py`、`review_store.py` |
 | 配置文件 | 端点（含 API Key）与读者偏好 | `llm/kits.py`、`settings.py` |
 | 译文 | `.ts` 入库、`.qm` 为产物；缺失或过期时启动期编译到缓存目录 | `i18n/__init__.py`、`i18n/build.py` |
 | 测试与文档 | 一个模块一个测试文件；`docs/` 讲环境、译文与本地模型 | `tests/`、`docs/` |
@@ -66,7 +66,7 @@
 
 **Extract**：`extract()` 先过长度守卫（文本 + 指令不超过当前 kit 窗口的 80%），再以 tool calling 要一个结构化结果，清洗成草稿放在内存里。点 Save 才 `library.add()`：判重、整批事务落盘，界面报告新增与跳过的条数。
 
-**Review**：`startReview()` 随机取一个点（避免连续重复），答案先折叠；评分按钮目前只负责取下一个点。
+**Review**：`startReview()` 取到期点里最逾期的那十张随机一张，答案先折叠；评分先落 `review` 表再出下一题（Remember 升一档、Unsure 降一档、Forgot 归零）。队列空了页面进等待态：下一张半小时内就倒计时并自动出题，更远则只报下次时间，另有“现在取一张”把最近到期的一张提前取出（提前复习也算一次复习）。
 
 ## 架构约束
 
@@ -79,7 +79,7 @@
 - **内置 prompt 不入库**：它是随版本更新的常量；当前选点因此是"名字"而非外键，可以指向库外。
 - **错误分级**：读可以退化但要说原因，写必须抛异常。
 
-`data.db` 里的三张表：`knowledge_point`（知识点，含判重用的规范化问题）、`prompt`（读者自己的指令）、`config`（单值配置，目前只放当前 prompt 名）。
+`data.db` 里的四张表：`knowledge_point`（知识点，含判重用的规范化问题）、`prompt`（读者自己的指令）、`config`（单值配置，目前只放当前 prompt 名）、`review`（每点的档位与到期时刻，第一次评分才建表）。
 
 ## 功能定位索引
 
@@ -90,7 +90,7 @@
 | 问答的流式、思考、成本读数 | `llm/client.py`、`llm/usage.py`、`qml/ChatPage.qml`、`qml/MessageBubble.qml` |
 | 抽取的提示词、长度守卫、结构化输出 | `llm/prompts.py`、`llm/knowledge.py`、`llm/client.py` |
 | 知识点的保存、判重、编号 | `library.py`、`Backend.saveDrafts` |
-| 复习选点与评分 | `review.py`、`Backend.startReview` / `rateReview`、`qml/ReviewPage.qml` |
+| 复习的阶梯、评分与选点 | `review.py`、`review_store.py`、`Backend.startReview` / `rateReview` / `takeReviewNow`、`qml/ReviewPage.qml` |
 | 数据文件、连接、错误降级 | `store.py`，以及各领域模块自己的建表语句 |
 | 端点配置与切换 | `llm/kits.py`、`Backend.selectKit`、`qml/settings/KitSettings.qml` |
 | 界面语言与译文 | `i18n/`、`app.py` 的 `Language`、`pyproject.toml` 的 `[tool.pyside6-project]` |
@@ -100,7 +100,7 @@
 
 ## 已知边界
 
-- 复习评分没有持久化，`knowledge_point` 也还没有评分与到期字段。
+- 复习阶梯是 `review.py` 里的常量（13 档，1 分钟到 1 年），不通过配置暴露；只存每点的当前状态，没有复习历史表。
 - `kits.json` 仍是独立文件（内含明文 API Key），不在 `data.db` 里。
 - 会话只活在窗口生命周期内，不落盘。
 - 抽取是一次请求整段返回，不支持流式；端点不支持 tool calling 时直接报错，不做降级。

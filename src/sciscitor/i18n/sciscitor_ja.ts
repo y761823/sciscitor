@@ -4,71 +4,102 @@
 <context>
     <name>Backend</name>
     <message>
-        <location filename="../app.py" line="355"/>
+        <location filename="../app.py" line="374"/>
         <source>Working… {seconds:.1f}s</source>
         <translation>処理中… {seconds:.1f} 秒</translation>
     </message>
     <message>
-        <location filename="../app.py" line="441"/>
-        <location filename="../app.py" line="454"/>
+        <location filename="../app.py" line="456"/>
+        <source>Next in {gap}</source>
+        <translation>{gap}後に再出題</translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="499"/>
+        <location filename="../app.py" line="512"/>
         <source>Could not save the kits file: {error}</source>
         <translation>キットのファイルを保存できませんでした: {error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="469"/>
-        <location filename="../app.py" line="485"/>
+        <location filename="../app.py" line="527"/>
+        <location filename="../app.py" line="543"/>
         <source>Could not save the prompts: {error}</source>
         <translation>プロンプトを保存できませんでした: {error}</translation>
     </message>
     <message>
-        <location filename="../app.py" line="517"/>
+        <location filename="../app.py" line="575"/>
         <source>The text is about {needed:,} tokens, and {kit} allows {budget:,} of its {window:,}-token context window. Shorten the text, or pick a kit with a larger window.</source>
         <translation>このテキストは約 {needed:,} トークンありますが、{kit} で使えるのは {window:,} トークンの文脈ウィンドウのうち {budget:,} トークンです。テキストを短くするか、より大きなウィンドウのキットを選んでください。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="558"/>
+        <location filename="../app.py" line="616"/>
         <source>There is nothing to save.</source>
         <translation>保存するものはありません。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="561"/>
+        <location filename="../app.py" line="619"/>
         <source>Name the topic before saving.</source>
         <translation>保存する前にトピックを入力してください。</translation>
     </message>
     <message>
-        <location filename="../app.py" line="568"/>
-        <location filename="../app.py" line="576"/>
+        <location filename="../app.py" line="626"/>
+        <location filename="../app.py" line="634"/>
         <source>Could not save to the library: {error}</source>
         <translation>ナレッジベースに保存できませんでした: {error}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="585"/>
+        <location filename="../app.py" line="643"/>
         <source>Saved %n point(s).</source>
         <translation>
             <numerusform>%n 個の知識ポイントを保存しました。</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="587"/>
+        <location filename="../app.py" line="645"/>
         <source>Skipped %n already stored.</source>
         <translation>
             <numerusform>%n 個は既に保存済みのため飛ばしました。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="761"/>
+        <location filename="../app.py" line="693"/>
+        <source>Could not save the rating: {error}</source>
+        <translation>評価を保存できませんでした：{error}</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../app.py" line="850"/>
+        <source>%n minute(s)</source>
+        <translation>
+            <numerusform>%n 分</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../app.py" line="852"/>
+        <source>%n hour(s)</source>
+        <translation>
+            <numerusform>%n 時間</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../app.py" line="853"/>
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n 日</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../app.py" line="881"/>
         <source>Extraction stopped.</source>
         <translation>抽出を停止しました。</translation>
     </message>
     <message numerus="yes">
-        <location filename="../app.py" line="770"/>
+        <location filename="../app.py" line="890"/>
         <source>%n point(s) ready to save.</source>
         <translation>
             <numerusform>保存待ちの知識ポイントが %n 個あります。</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../app.py" line="774"/>
+        <location filename="../app.py" line="894"/>
         <source>The model found no knowledge points.</source>
         <translation>モデルは知識ポイントを見つけられませんでした。</translation>
     </message>
@@ -379,37 +410,64 @@
 <context>
     <name>ReviewPage</name>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="45"/>
+        <location filename="../qml/ReviewPage.qml" line="48"/>
         <source>The data file could not be opened: %1</source>
         <translation>データファイルを開けませんでした: %1</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="54"/>
+        <location filename="../qml/ReviewPage.qml" line="57"/>
         <source>The library is empty. Save a few points on the Extract page first.</source>
         <translation>ナレッジベースは空です。まず「抽出」ページでいくつか知識ポイントを保存してください。</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="62"/>
+        <location filename="../qml/ReviewPage.qml" line="69"/>
+        <source>Nothing is due right now.</source>
+        <translation>今は復習する問題がありません。</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../qml/ReviewPage.qml" line="70"/>
+        <source>%n point(s) due</source>
+        <translation>
+            <numerusform>復習待ち %n 件</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="78"/>
         <source>Start</source>
         <translation>開始</translation>
     </message>
     <message>
         <location filename="../qml/ReviewPage.qml" line="100"/>
+        <source>Next point in %1</source>
+        <translation>次の問題まで %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="108"/>
+        <source>The next point is due in about %1.</source>
+        <translation>次の問題は約 %1後に出ます。</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="116"/>
+        <source>Take one now</source>
+        <translation>今すぐ出題</translation>
+    </message>
+    <message>
+        <location filename="../qml/ReviewPage.qml" line="156"/>
         <source>Show answer</source>
         <translation>答えを表示</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="132"/>
+        <location filename="../qml/ReviewPage.qml" line="187"/>
         <source>Remember</source>
         <translation>覚えた</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="139"/>
+        <location filename="../qml/ReviewPage.qml" line="194"/>
         <source>Unsure</source>
         <translation>あいまい</translation>
     </message>
     <message>
-        <location filename="../qml/ReviewPage.qml" line="146"/>
+        <location filename="../qml/ReviewPage.qml" line="201"/>
         <source>Forgot</source>
         <translation>忘れた</translation>
     </message>

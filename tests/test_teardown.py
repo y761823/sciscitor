@@ -27,6 +27,7 @@ SCRIPT = textwrap.dedent(
     from sciscitor.library import Library
     from sciscitor.llm.kits import KitStore
     from sciscitor.llm.prompts import PromptStore
+    from sciscitor.review_store import ReviewStore
     from sciscitor.settings import SettingsStore
     from sciscitor.store import Store
 
@@ -38,6 +39,7 @@ SCRIPT = textwrap.dedent(
         KitStore(base / "kits.json"),
         PromptStore(database),
         Library(database),
+        ReviewStore(database),
     )
     engine = QQmlApplicationEngine()
     language = Language(app, SettingsStore(base / "settings.ini"), cache=base / "i18n")

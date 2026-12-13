@@ -20,6 +20,7 @@ from sciscitor.app import QML_FILE, Backend, Language
 from sciscitor.library import Library
 from sciscitor.llm.kits import KitStore
 from sciscitor.llm.prompts import PromptStore
+from sciscitor.review_store import ReviewStore
 from sciscitor.settings import SettingsStore
 from sciscitor.store import Store
 
@@ -44,6 +45,7 @@ def window(tmp_path_factory):
         KitStore(base / "kits.json"),
         PromptStore(database),
         Library(database),
+        ReviewStore(database),
     )
     engine = QQmlApplicationEngine()
     # An empty cache, so the translations have to come from the sources.
@@ -113,6 +115,8 @@ def test_the_window_speaks_chinese(window):
     assert backend.tr("Extraction stopped.") == "抽取已停止。"
     assert backend.tr("Could not save to the library: {error}") == "无法保存到知识库：{error}"
     assert backend.tr("Could not save the prompts: {error}") == "无法保存提示词：{error}"
+    # So are the ones the review page reads.
+    assert backend.tr("Next in {gap}").format(gap="10 分钟") == "10 分钟后再见"
 
 
 def test_the_window_speaks_japanese(window):
